@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BuildMart — Building Materials</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%23ea580c' rx='16' width='100' height='100'/><text y='.9em' font-size='70' x='15'>🔨</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen flex flex-col bg-gray-50">
+
+  <header class="sticky top-0 z-50 bg-white border-b border-gray-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 md:h-20 gap-4">
+
+        <!-- Logo -->
+        <a href="catalog.html" class="flex items-center gap-2.5 flex-shrink-0">
+          <div class="w-10 h-10 bg-orange-600 rounded-lg flex items-center justify-center">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline stroke-linecap="round" stroke-linejoin="round" points="9 22 9 12 15 12 15 22"/>
+            </svg>
+          </div>
+          <span class="text-xl font-bold text-gray-900">BuildMart</span>
+        </a>
+
+        <!-- Desktop nav -->
+        <nav class="hidden md:flex items-center gap-6 lg:gap-8">
+          <a href="catalog.html" class="nav-link text-gray-700 hover:text-orange-600 transition font-medium text-sm">Products</a>
+          <a href="#" class="nav-link text-gray-500 hover:text-orange-600 transition font-medium text-sm">Categories</a>
+          <a href="#" class="nav-link text-gray-500 hover:text-orange-600 transition font-medium text-sm">Deals</a>
+          <a href="#" class="nav-link text-gray-500 hover:text-orange-600 transition font-medium text-sm">About</a>
+        </nav>
+
+        <!-- Search -->
+        <div class="hidden md:flex items-center flex-1 max-w-sm lg:max-w-md">
+          <div class="relative w-full">
+            <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+            </svg>
+            <input id="searchInput" type="text" placeholder="Search products..."
+              class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent">
+          </div>
+        </div>
+
+        <!-- Cart + burger -->
+        <div class="flex items-center gap-2">
+          <a href="cart.html" class="relative p-2 text-gray-600 hover:text-orange-600 transition" aria-label="Cart">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/>
+            </svg>
+            <span class="cart-badge absolute -top-1 -right-1 bg-orange-600 text-white text-xs w-5 h-5 rounded-full font-bold" style="display:none;align-items:center;justify-content:center;"></span>
+          </a>
+          <button id="burgerBtn" class="md:hidden p-2 text-gray-600 hover:text-orange-600 transition" aria-label="Menu">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile nav -->
+      <nav id="mobileNav" class="hidden md:hidden border-t border-gray-100 py-3 space-y-1">
+        <a href="catalog.html" class="block px-3 py-2 text-sm font-medium text-orange-600 rounded-lg bg-orange-50">Products</a>
+        <a href="#" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg">Categories</a>
+        <a href="#" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg">Deals</a>
+        <a href="#" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg">About</a>
+        <a href="cart.html" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg">Cart</a>
+        <div class="px-3 pt-2">
+          <input type="text" placeholder="Search products..." class="w-full pl-3 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-500">
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+      <!-- Page title -->
+      <div class="mb-6">
+        <h1 class="text-3xl md:text-4xl font-bold text-gray-900 mb-1">Building Materials</h1>
+        <p class="text-gray-500 text-sm">Premium construction supplies for all your projects</p>
+      </div>
+
+      <!-- Sort / filter bar -->
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6">
+        <div class="flex items-center gap-3 flex-wrap">
+          <button id="filterToggle" class="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm font-medium text-gray-700">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+            </svg>
+            <span id="filterBtnText">Show Filters</span>
+          </button>
+          <span class="text-sm text-gray-500">Showing <strong id="countDisplay" class="text-gray-900">6</strong> of 6 products</span>
+        </div>
+        <select id="sortSelect" class="px-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer bg-white text-gray-700 font-medium">
+          <option value="">Sort by</option>
+          <option value="az">Name (A-Z)</option>
+          <option value="za">Name (Z-A)</option>
+          <option value="price-asc">Price (Low to High)</option>
+          <option value="price-desc">Price (High to Low)</option>
+          <option value="rating">Minimum Rating</option>
+        </select>
+      </div>
+
+      <!-- Layout: sidebar + grid -->
+      <div class="flex gap-6 items-start">
+
+        <!-- Sidebar overlay (mobile) -->
+        <div class="overlay" id="sidebarOverlay"></div>
+
+        <!-- Sidebar -->
+        <aside id="sidebar" class="hidden lg:block w-72 flex-shrink-0">
+          <div id="sidebarInner" class="space-y-4">
+
+            <!-- Price filter -->
+            <div class="bg-white border border-gray-200 rounded-lg p-5">
+              <h3 class="font-semibold text-gray-900 mb-4 text-sm uppercase tracking-wide">Price Range</h3>
+              <div class="space-y-3">
+                <div class="flex justify-between text-sm text-gray-600">
+                  <span>$<span id="priceMinLabel">0</span></span>
+                  <span>$<span id="priceMaxLabel">400</span></span>
+                </div>
+                <input type="range" id="priceMaxRange" min="0" max="400" value="400" step="5">
+                <div class="flex gap-2 pt-1">
+                  <div class="flex-1">
+                    <label class="text-xs text-gray-500 mb-1 block">Min ($)</label>
+                    <input type="number" id="priceMin" value="0" min="0" max="400" class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-orange-500">
+                  </div>
+                  <div class="flex-1">
+                    <label class="text-xs text-gray-500 mb-1 block">Max ($)</label>
+                    <input type="number" id="priceMax" value="400" min="0" max="400" class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-orange-500">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Category filter -->
+            <div class="bg-white border border-gray-200 rounded-lg p-5">
+              <h3 class="font-semibold text-gray-900 mb-4 text-sm uppercase tracking-wide">Category</h3>
+              <div class="space-y-2" id="categoryFilters">
+                <!-- rendered by JS -->
+              </div>
+            </div>
+
+            <!-- Rating filter -->
+            <div class="bg-white border border-gray-200 rounded-lg p-5">
+              <h3 class="font-semibold text-gray-900 mb-4 text-sm uppercase tracking-wide">Minimum Rating</h3>
+              <div class="space-y-2" id="ratingFilters">
+                <!-- rendered by JS -->
+              </div>
+            </div>
+
+            <button id="resetFilters" class="w-full py-2 text-sm text-gray-600 border border-gray-300 rounded-lg hover:border-orange-500 hover:text-orange-600 transition font-medium">
+              Reset Filters
+            </button>
+          </div>
+        </aside>
+
+        <!-- Mobile sidebar drawer -->
+        <div id="mobileSidebar" class="fixed top-0 left-0 h-full w-72 bg-white z-50 overflow-y-auto p-5 shadow-xl sidebar-panel -translate-x-full lg:hidden">
+          <div class="flex justify-between items-center mb-5">
+            <h2 class="font-bold text-gray-900">Filters</h2>
+            <button id="closeSidebar" class="text-gray-500 hover:text-gray-800">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+            </button>
+          </div>
+          <!-- Same filters duplicated for mobile, rendered by JS -->
+          <div id="mobileSidebarContent" class="space-y-4"></div>
+        </div>
+
+        <!-- Products grid -->
+        <div class="flex-1 min-w-0">
+          <div id="productsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <footer class="bg-gray-900 text-white mt-16">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 mb-10">
+        <!-- Brand -->
+        <div>
+          <div class="flex items-center gap-2 mb-4">
+            <div class="w-8 h-8 bg-orange-600 rounded-lg flex items-center justify-center">
+              <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>
+              </svg>
+            </div>
+            <span class="font-bold text-white text-lg">BuildMart</span>
+          </div>
+          <p class="text-gray-400 text-sm leading-relaxed mb-5">Your trusted supplier of premium construction materials since 2005.</p>
+          <div class="flex items-center gap-3">
+            <a href="#" aria-label="Facebook" class="w-8 h-8 rounded-full bg-gray-800 hover:bg-orange-600 flex items-center justify-center transition">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"/></svg>
+            </a>
+            <a href="#" aria-label="Instagram" class="w-8 h-8 rounded-full bg-gray-800 hover:bg-orange-600 flex items-center justify-center transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.5" fill="currentColor"/></svg>
+            </a>
+            <a href="#" aria-label="Twitter" class="w-8 h-8 rounded-full bg-gray-800 hover:bg-orange-600 flex items-center justify-center transition">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M22 4s-.7 2.1-2 3.4c1.6 10-9.4 17.3-18 11.6 2.2.1 4.4-.6 6-2C3 15.5.5 9.6 3 5c2.2 2.6 5.6 4.1 9 4-.9-4.2 4-6.6 7-3.8 1.1 0 3-1.2 3-1.2z"/></svg>
+            </a>
+            <a href="#" aria-label="YouTube" class="w-8 h-8 rounded-full bg-gray-800 hover:bg-orange-600 flex items-center justify-center transition">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M22.54 6.42a2.78 2.78 0 00-1.95-1.96C18.88 4 12 4 12 4s-6.88 0-8.59.46a2.78 2.78 0 00-1.95 1.96A29 29 0 001 12a29 29 0 00.46 5.58A2.78 2.78 0 003.41 19.6C5.12 20 12 20 12 20s6.88 0 8.59-.4a2.78 2.78 0 001.95-1.95A29 29 0 0023 12a29 29 0 00-.46-5.58z"/><polygon fill="white" points="9.75 15.02 15.5 12 9.75 8.98 9.75 15.02"/></svg>
+            </a>
+          </div>
+        </div>
+        <!-- Quick Links -->
+        <div>
+          <h4 class="font-semibold text-white mb-4 text-sm uppercase tracking-wide">Quick Links</h4>
+          <ul class="space-y-2 text-sm text-gray-400">
+            <li><a href="#" class="hover:text-orange-400 transition">About Us</a></li>
+            <li><a href="#" class="hover:text-orange-400 transition">Delivery Info</a></li>
+            <li><a href="#" class="hover:text-orange-400 transition">Returns Policy</a></li>
+            <li><a href="#" class="hover:text-orange-400 transition">Privacy Policy</a></li>
+          </ul>
+        </div>
+        <!-- Customer Service -->
+        <div>
+          <h4 class="font-semibold text-white mb-4 text-sm uppercase tracking-wide">Customer Service</h4>
+          <ul class="space-y-2 text-sm text-gray-400">
+            <li><a href="#" class="hover:text-orange-400 transition">Contact Us</a></li>
+            <li><a href="#" class="hover:text-orange-400 transition">Shipping & Tracking</a></li>
+            <li><a href="#" class="hover:text-orange-400 transition">FAQ</a></li>
+            <li><a href="#" class="hover:text-orange-400 transition">Warranty</a></li>
+          </ul>
+        </div>
+        <!-- Newsletter -->
+        <div>
+          <h4 class="font-semibold text-white mb-4 text-sm uppercase tracking-wide">Newsletter</h4>
+          <p class="text-gray-400 text-sm mb-3">Subscribe for updates and exclusive deals.</p>
+          <div class="flex gap-2">
+            <input type="email" placeholder="Your email" class="flex-1 px-3 py-2 rounded-lg bg-gray-800 border border-gray-700 text-sm focus:outline-none focus:border-orange-500 text-white placeholder-gray-500">
+            <button class="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg transition text-sm font-medium">→</button>
+          </div>
+        </div>
+      </div>
+      <!-- Contact row -->
+      <div class="border-t border-gray-800 pt-6 mb-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm text-gray-400">
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-orange-500 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 13a19.79 19.79 0 01-3.07-8.67A2 2 0 012 2.18h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/></svg>
+          <span>1-800-BUILD-MART</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-orange-500 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          <span>support@buildmart.com</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-orange-500 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          <span>123 Construction Ave, Builder City, BC 12345</span>
+        </div>
+      </div>
+      <div class="border-t border-gray-800 pt-4 text-sm text-center text-gray-500">
+        © 2026 BuildMart. All rights reserved.
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/store.js"></script>
+  <script src="js/catalog.js"></script>
+</body>
+</html>
