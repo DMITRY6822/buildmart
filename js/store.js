@@ -1,6 +1,6 @@
 'use strict';
 
-/* ── Product catalogue (static data from BuildMart design) ────── */
+/* ── Product catalogue ────────────────────────────────────────── */
 const PRODUCTS = [
   {
     id: 1,
@@ -155,9 +155,7 @@ const Store = (() => {
   };
 
   const isInCart = (id) => getCart().some(i => i.id === id);
-
   const getCount = () => getCart().reduce((s, i) => s + i.quantity, 0);
-
   const getTotal = () => getCart().reduce((s, i) => s + i.price * i.quantity, 0);
 
   const _updateAllBadges = () => {
@@ -179,18 +177,17 @@ function showToast(message, type = 'info') {
   if (!container) {
     container = document.createElement('div');
     container.id = 'toastContainer';
-    container.className = 'fixed bottom-6 right-6 z-[9999] flex flex-col gap-2 pointer-events-none';
+    container.style.cssText = 'position:fixed;bottom:24px;right:24px;z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none';
     document.body.appendChild(container);
   }
-  const colors = { success: 'bg-green-700', error: 'bg-red-600', info: 'bg-orange-600' };
-  const icons  = { success: '✓', error: '✕', info: '🛒' };
+  const icons = { success: '✓', error: '✕', info: '🛒' };
   const toast = document.createElement('div');
-  toast.className = `${colors[type] || colors.info} text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 text-sm font-medium max-w-xs pointer-events-auto animate-slide-in`;
+  toast.className = `toast toast--${type}`;
   toast.innerHTML = `<span>${icons[type] || 'ℹ'}</span><span>${message}</span>`;
   container.appendChild(toast);
   setTimeout(() => {
     toast.style.opacity = '0';
-    toast.style.transform = 'translateX(100%)';
+    toast.style.transform = 'translateX(110%)';
     toast.style.transition = 'all 0.3s ease';
     setTimeout(() => toast.remove(), 350);
   }, 2800);
@@ -200,20 +197,18 @@ function showToast(message, type = 'info') {
 document.addEventListener('DOMContentLoaded', () => {
   Store.init();
 
-  /* Active nav link */
   const path = window.location.pathname.split('/').pop() || 'catalog.html';
   document.querySelectorAll('.nav-link').forEach(a => {
-    if (a.getAttribute('href') === path) a.classList.add('text-orange-600', '!text-orange-600');
+    if (a.getAttribute('href') === path) a.classList.add('active');
   });
 
-  /* Burger menu */
-  const burger   = document.getElementById('burgerBtn');
+  const burger    = document.getElementById('burgerBtn');
   const mobileNav = document.getElementById('mobileNav');
   if (burger && mobileNav) {
-    burger.addEventListener('click', () => mobileNav.classList.toggle('hidden'));
+    burger.addEventListener('click', () => mobileNav.classList.toggle('open'));
     document.addEventListener('click', e => {
       if (!burger.contains(e.target) && !mobileNav.contains(e.target)) {
-        mobileNav.classList.add('hidden');
+        mobileNav.classList.remove('open');
       }
     });
   }

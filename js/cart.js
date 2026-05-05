@@ -4,101 +4,85 @@ const PROMO_CODES = { SAVE10: 0.10 };
 let appliedDiscount = 0;
 let appliedCode = '';
 
-/* ── Helpers ─────────────────────────────────────────────────── */
 const fmt = (n) => '$' + n.toFixed(2);
-
-function pluralItems(n) {
-  return n === 1 ? '1 item' : `${n} items`;
-}
+const pluralItems = (n) => n === 1 ? '1 item' : `${n} items`;
 
 /* ── Empty state ─────────────────────────────────────────────── */
 function renderEmpty() {
   document.getElementById('cartRoot').innerHTML = `
-    <div class="max-w-lg mx-auto text-center py-24">
-      <div class="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
-        <svg class="w-12 h-12 text-gray-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-          <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/>
+    <div class="empty-cart">
+      <div class="empty-cart__icon-wrap">
+        <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+          <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/>
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <path d="M16 10a4 4 0 01-8 0"/>
         </svg>
       </div>
-      <h2 class="text-2xl font-bold text-gray-900 mb-2">Your cart is empty</h2>
-      <p class="text-gray-500 mb-8 text-sm">Looks like you haven't added any products yet. Browse our catalog to find what you need.</p>
-      <a href="catalog.html" class="inline-flex items-center gap-2 px-6 py-3 bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-lg transition text-sm">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
-        Browse Products
-      </a>
+      <h2 class="empty-cart__title">Your Cart is Empty</h2>
+      <p class="empty-cart__sub">Start shopping to add items to your cart.</p>
+      <a href="catalog.html" class="empty-cart__btn">Browse Products →</a>
     </div>`;
 }
 
 /* ── Cart item row ───────────────────────────────────────────── */
 function itemRowHTML(item) {
   return `
-    <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center p-5 border-b border-gray-200 last:border-b-0 hover:bg-gray-50 transition" data-id="${item.id}">
-
-      <!-- Image + info (col 1-6) -->
-      <div class="md:col-span-6 flex items-center gap-4">
-        <a href="product.html?id=${item.id}" class="flex-shrink-0">
-          <img src="${item.image}" alt="${item.name}" class="w-20 h-20 md:w-24 md:h-24 object-cover rounded-lg border border-gray-200">
+    <div class="cart-row" data-id="${item.id}">
+      <div class="cart-row__product">
+        <a href="product.html?id=${item.id}">
+          <img src="${item.image}" alt="${item.name}" class="cart-row__img">
         </a>
-        <div class="min-w-0">
-          <a href="product.html?id=${item.id}" class="font-semibold text-gray-900 text-sm hover:text-orange-600 transition line-clamp-2 block">${item.name}</a>
-          <p class="text-xs text-gray-500 mt-1 capitalize">${item.category}</p>
-          <p class="text-sm font-medium text-gray-700 mt-1">${fmt(item.price)} each</p>
-          <!-- Mobile remove -->
-          <button class="remove-btn md:hidden flex items-center gap-1 text-sm text-red-500 hover:text-red-700 mt-2 font-medium" data-remove-id="${item.id}">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6M9 6V4h6v2"/></svg>
-            Remove
-          </button>
+        <div class="cart-row__info">
+          <a href="product.html?id=${item.id}" class="cart-row__name">${item.name}</a>
+          <p class="cart-row__cat">${item.category}</p>
         </div>
       </div>
-
-      <!-- Qty (col 7-9) -->
-      <div class="md:col-span-3 flex items-center gap-2">
-        <div class="flex items-center gap-2 border border-gray-300 rounded-lg overflow-hidden h-9">
-          <button class="qty-dec w-9 h-full flex items-center justify-center hover:bg-gray-50 transition text-gray-700 font-bold" data-id="${item.id}">−</button>
-          <span class="qty-val w-10 text-center text-sm font-semibold border-x border-gray-300 py-1.5" id="qty_${item.id}">${item.quantity}</span>
-          <button class="qty-inc w-9 h-full flex items-center justify-center hover:bg-gray-50 transition text-gray-700 font-bold" data-id="${item.id}">+</button>
+      <div class="cart-row__price">${fmt(item.price)}</div>
+      <div>
+        <div class="cart-qty">
+          <button class="cart-qty__btn qty-dec" data-id="${item.id}">−</button>
+          <span class="cart-qty__val" id="qty_${item.id}">${item.quantity}</span>
+          <button class="cart-qty__btn qty-inc" data-id="${item.id}">+</button>
         </div>
       </div>
-
-      <!-- Price (col 10-11) -->
-      <div class="md:col-span-2 flex justify-between md:justify-end items-center">
-        <span class="md:hidden text-xs text-gray-500 font-medium">Subtotal:</span>
-        <span class="font-bold text-gray-900" id="itemTotal_${item.id}">${fmt(item.price * item.quantity)}</span>
-      </div>
-
-      <!-- Desktop remove (col 12) -->
-      <div class="hidden md:flex md:col-span-1 justify-end">
-        <button class="remove-btn text-gray-400 hover:text-red-500 transition p-1 rounded" data-remove-id="${item.id}" aria-label="Remove ${item.name}">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6M9 6V4h6v2"/></svg>
+      <div class="cart-row__total-col">
+        <span class="cart-row__total" id="itemTotal_${item.id}">${fmt(item.price * item.quantity)}</span>
+        <button class="cart-row__remove" data-remove-id="${item.id}" aria-label="Remove ${item.name}">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <polyline points="3 6 5 6 21 6"/>
+            <path d="M19 6l-1 14H6L5 6"/>
+            <path d="M10 11v6M14 11v6M9 6V4h6v2"/>
+          </svg>
         </button>
       </div>
-
     </div>`;
 }
 
 /* ── Summary block ───────────────────────────────────────────── */
 function summaryHTML() {
-  const subtotal  = Store.getTotal();
-  const discount  = subtotal * appliedDiscount;
-  const total     = subtotal - discount;
+  const subtotal = Store.getTotal();
+  const discount = subtotal * appliedDiscount;
+  const taxable  = subtotal - discount;
+  const tax      = taxable * 0.08;
+  const total    = taxable + tax;
 
   return `
-    <div class="space-y-3 mb-5 pb-5 border-b border-gray-200">
-      <div class="flex justify-between text-sm text-gray-600">
-        <span>Subtotal</span><span class="font-medium text-gray-900">${fmt(subtotal)}</span>
-      </div>
-      <div class="flex justify-between text-sm text-gray-600">
-        <span>Shipping</span><span class="text-green-600 font-medium">Free</span>
+    <div class="summary-rows">
+      <div class="summary-row">
+        <span>Subtotal</span><span class="summary-row__val">${fmt(subtotal)}</span>
       </div>
       ${appliedDiscount > 0 ? `
-      <div class="flex justify-between text-sm text-green-600 font-semibold">
+      <div class="summary-row summary-row--discount">
         <span>Discount (${Math.round(appliedDiscount * 100)}% — ${appliedCode})</span>
-        <span>−${fmt(discount)}</span>
+        <span class="summary-row__val">−${fmt(discount)}</span>
       </div>` : ''}
+      <div class="summary-row">
+        <span>Tax (8%)</span><span class="summary-row__val">${fmt(tax)}</span>
+      </div>
     </div>
-    <div class="flex justify-between items-center mb-6">
-      <span class="text-lg font-bold text-gray-900">Total</span>
-      <span class="text-2xl font-bold text-gray-900" id="cartTotal">${fmt(total)}</span>
+    <div class="summary-total">
+      <span class="summary-total__label">Total</span>
+      <span class="summary-total__val" id="cartTotal">${fmt(total)}</span>
     </div>
   `;
 }
@@ -109,67 +93,83 @@ function renderCart() {
   if (cart.length === 0) { renderEmpty(); return; }
 
   document.getElementById('cartRoot').innerHTML = `
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-6">
-      <h1 class="text-3xl font-bold text-gray-900">Shopping Cart</h1>
-      <a href="catalog.html" class="text-sm text-orange-600 hover:text-orange-700 font-medium flex items-center gap-1">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+    <div class="cart-page-header">
+      <h1 class="cart-page-title">Shopping Cart</h1>
+      <a href="catalog.html" class="cart-continue-link">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
         Continue Shopping
       </a>
     </div>
 
-    <div class="flex flex-col lg:flex-row gap-6 items-start">
+    <div class="cart-layout">
 
-      <!-- Items list -->
-      <div class="flex-1 min-w-0">
-        <div class="bg-white border border-gray-200 rounded-lg overflow-hidden">
-
-          <!-- Table header (desktop) -->
-          <div class="hidden md:grid grid-cols-12 gap-4 px-5 py-3 border-b border-gray-200 text-xs font-semibold text-gray-500 uppercase tracking-wide bg-gray-50">
-            <div class="col-span-6">Product</div>
-            <div class="col-span-3">Quantity</div>
-            <div class="col-span-2 text-right">Subtotal</div>
-            <div class="col-span-1"></div>
+      <div class="cart-items-col">
+        <div class="cart-table">
+          <div class="cart-table__header">
+            <div>Product</div>
+            <div>Price</div>
+            <div>Quantity</div>
+            <div class="cart-table__col-total">Total</div>
           </div>
-
           <div id="cartItemsList">
             ${cart.map(itemRowHTML).join('')}
           </div>
         </div>
 
-        <!-- Promo code -->
-        <div class="bg-white border border-gray-200 rounded-lg p-5 mt-4">
-          <h3 class="font-semibold text-gray-900 text-sm mb-3">Have a promo code?</h3>
-          <div class="flex gap-2">
-            <input id="promoInput" type="text" placeholder="Enter promo code"
-              class="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
-              maxlength="20" autocomplete="off" ${appliedDiscount > 0 ? 'disabled value="' + appliedCode + '"' : ''}>
-            <button id="promoApply" class="px-5 py-2 bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-lg transition text-sm ${appliedDiscount > 0 ? 'opacity-60 cursor-default' : ''}">
+        <div class="promo-section">
+          <h3 class="promo-section__title">Have a promo code?</h3>
+          <div class="promo-row">
+            <input id="promoInput" type="text"
+              class="promo-input${appliedDiscount > 0 ? ' success' : ''}"
+              placeholder="Enter promo code" maxlength="20" autocomplete="off"
+              ${appliedDiscount > 0 ? `disabled value="${appliedCode}"` : ''}>
+            <button id="promoApply" class="promo-apply-btn" ${appliedDiscount > 0 ? 'disabled' : ''}>
               ${appliedDiscount > 0 ? 'Applied' : 'Apply'}
             </button>
           </div>
-          <p id="promoMsg" class="text-xs mt-2 min-h-[16px] ${appliedDiscount > 0 ? 'text-green-600 font-medium' : 'text-gray-400'}">
+          <p id="promoMsg" class="promo-msg${appliedDiscount > 0 ? ' success' : ''}">
             ${appliedDiscount > 0 ? `✓ ${Math.round(appliedDiscount * 100)}% discount applied!` : ''}
           </p>
         </div>
       </div>
 
-      <!-- Order summary -->
-      <div class="w-full lg:w-80 flex-shrink-0">
-        <div class="bg-white border border-gray-200 rounded-lg p-6 sticky top-24">
-          <h2 class="flex justify-between items-center font-bold text-gray-900 mb-5 text-lg">
+      <div class="cart-summary-col">
+        <div class="cart-summary">
+          <div class="cart-summary__title">
             Order Summary
-            <span class="text-sm font-normal text-gray-500">${pluralItems(Store.getCount())}</span>
-          </h2>
+            <span class="cart-summary__count">${pluralItems(Store.getCount())}</span>
+          </div>
 
           <div id="summaryBlock">${summaryHTML()}</div>
 
-          <button id="checkoutBtn" class="w-full py-4 bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-lg flex items-center justify-center gap-2 transition text-sm mb-3">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <button id="checkoutBtn" class="checkout-btn">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             Proceed to Checkout
           </button>
-          <button class="block w-full py-3 text-center border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm text-gray-700 font-medium">
-            <a href="catalog.html">Continue Shopping</a>
-          </button>
+          <a href="catalog.html" class="continue-shopping-btn">Continue Shopping</a>
+
+          <div class="shipping-info">
+            <p class="shipping-info__title">Shipping Information</p>
+            <div class="shipping-info__row">
+              <svg class="shipping-info__icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 5v3h-7V8z"/>
+                <circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>
+              </svg>
+              <div>
+                <p class="shipping-info__label">Estimated Delivery</p>
+                <p class="shipping-info__sub">3–5 business days</p>
+              </div>
+            </div>
+            <div class="shipping-info__row">
+              <svg class="shipping-info__icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/>
+              </svg>
+              <div>
+                <p class="shipping-info__label">Shipping Address</p>
+                <p class="shipping-info__sub">Enter at checkout</p>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -181,11 +181,11 @@ function renderCart() {
   setupCheckout();
 }
 
-/* ── Update totals without full re-render ────────────────────── */
+/* ── Refresh summary without full re-render ──────────────────── */
 function refreshSummary() {
   const block = document.getElementById('summaryBlock');
   if (block) block.innerHTML = summaryHTML();
-  const countEl = document.querySelector('.sticky h2 span');
+  const countEl = document.querySelector('.cart-summary__count');
   if (countEl) countEl.textContent = pluralItems(Store.getCount());
 }
 
@@ -195,7 +195,6 @@ function setupEvents() {
   if (!list) return;
 
   list.addEventListener('click', e => {
-    /* Remove */
     const removeBtn = e.target.closest('[data-remove-id]');
     if (removeBtn) {
       const id = parseInt(removeBtn.dataset.removeId, 10);
@@ -214,14 +213,12 @@ function setupEvents() {
       return;
     }
 
-    /* Qty dec */
     const dec = e.target.closest('.qty-dec');
     if (dec) {
       const id = parseInt(dec.dataset.id, 10);
       const item = Store.getCart().find(i => i.id === id);
       if (!item) return;
       if (item.quantity <= 1) {
-        /* Remove with animation */
         const row = list.querySelector(`[data-id="${id}"]`);
         if (row) {
           row.style.opacity = '0'; row.style.transition = 'opacity 0.2s';
@@ -238,7 +235,6 @@ function setupEvents() {
       return;
     }
 
-    /* Qty inc */
     const inc = e.target.closest('.qty-inc');
     if (inc) {
       const id = parseInt(inc.dataset.id, 10);
@@ -262,21 +258,21 @@ function patchRow(id) {
 
 /* ── Promo code ──────────────────────────────────────────────── */
 function setupPromo() {
-  const input  = document.getElementById('promoInput');
-  const btn    = document.getElementById('promoApply');
-  const msg    = document.getElementById('promoMsg');
+  const input = document.getElementById('promoInput');
+  const btn   = document.getElementById('promoApply');
+  const msg   = document.getElementById('promoMsg');
   if (!input || !btn || appliedDiscount > 0) return;
 
   const apply = () => {
     const code = input.value.trim().toUpperCase();
-    input.classList.remove('border-red-400', 'border-green-400');
-    msg.className = 'text-xs mt-2 min-h-[16px]';
+    input.classList.remove('error', 'success');
+    msg.className = 'promo-msg';
     msg.textContent = '';
 
     if (!code) {
-      input.classList.add('border-red-400');
+      input.classList.add('error');
       msg.textContent = 'Please enter a promo code';
-      msg.classList.add('text-red-500');
+      msg.classList.add('error');
       input.focus();
       return;
     }
@@ -284,19 +280,18 @@ function setupPromo() {
     if (PROMO_CODES[code] !== undefined) {
       appliedDiscount = PROMO_CODES[code];
       appliedCode = code;
-      input.classList.add('border-green-400');
+      input.classList.add('success');
       input.disabled = true;
       btn.disabled = true;
       btn.textContent = 'Applied';
-      btn.classList.add('opacity-60', 'cursor-default');
       msg.textContent = `✓ ${Math.round(appliedDiscount * 100)}% discount applied!`;
-      msg.classList.add('text-green-600', 'font-medium');
+      msg.classList.add('success');
       refreshSummary();
       showToast(`${Math.round(appliedDiscount * 100)}% discount applied!`, 'success');
     } else {
-      input.classList.add('border-red-400');
+      input.classList.add('error');
       msg.textContent = 'Invalid promo code. Try SAVE10.';
-      msg.classList.add('text-red-500');
+      msg.classList.add('error');
       input.focus();
       showToast('Invalid promo code', 'error');
     }
@@ -309,7 +304,9 @@ function setupPromo() {
 /* ── Checkout ────────────────────────────────────────────────── */
 function setupCheckout() {
   document.getElementById('checkoutBtn')?.addEventListener('click', () => {
-    const total = Store.getTotal() * (1 - appliedDiscount);
+    const subtotal = Store.getTotal();
+    const taxable  = subtotal * (1 - appliedDiscount);
+    const total    = taxable + taxable * 0.08;
     showToast(`Order placed! Total: ${fmt(total)}. Thank you! 🎉`, 'success');
   });
 }
