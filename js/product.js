@@ -1,39 +1,33 @@
 'use strict';
 
-/* ── Stars helper ────────────────────────────────────────────── */
-function starsHTML(rating, large = false) {
-  const size = large ? 'text-lg' : 'text-sm';
-  let html = `<div class="flex items-center gap-0.5">`;
+/* ── Stars ───────────────────────────────────────────────────── */
+function starsHTML(rating) {
+  let html = '<div class="stars">';
   for (let i = 1; i <= 5; i++) {
     const full = i <= Math.floor(rating);
     const half = !full && (i - 0.5) <= rating;
-    html += `<span class="${full ? 'star-full' : half ? 'star-half' : 'star-empty'} ${size}">★</span>`;
+    html += `<span class="${full ? 'star-full' : half ? 'star-half' : 'star-empty'}">★</span>`;
   }
   return html + '</div>';
 }
 
-/* ── Slider controller ───────────────────────────────────────── */
+/* ── Slider ──────────────────────────────────────────────────── */
 function initSlider(count) {
   let current = 0;
   const track = document.getElementById('sliderTrack');
-  const dots  = () => document.querySelectorAll('.slider-dot');
 
   function goTo(idx) {
     current = (idx + count) % count;
     track.style.transform = `translateX(-${current * 100}%)`;
-    dots().forEach((d, i) => d.classList.toggle('active', i === current));
     document.querySelectorAll('.slider-thumb').forEach((t, i) => {
-      t.classList.toggle('ring-2', i === current);
-      t.classList.toggle('ring-orange-500', i === current);
+      t.classList.toggle('active', i === current);
     });
   }
 
   document.getElementById('sliderPrev').addEventListener('click', () => goTo(current - 1));
   document.getElementById('sliderNext').addEventListener('click', () => goTo(current + 1));
-  dots().forEach((d, i) => d.addEventListener('click', () => goTo(i)));
   document.querySelectorAll('.slider-thumb').forEach((t, i) => t.addEventListener('click', () => goTo(i)));
 
-  /* Swipe support */
   let startX = 0;
   const viewport = document.getElementById('sliderViewport');
   viewport.addEventListener('touchstart', e => { startX = e.touches[0].clientX; }, { passive: true });
@@ -76,13 +70,11 @@ function setupAddBtn(product) {
     const btn = document.getElementById('addToCartBtn');
     if (!btn) return;
     const inCart = Store.isInCart(product.id);
-    btn.className = btn.className.replace(/bg-orange-600 hover:bg-orange-700|bg-green-600 hover:bg-green-700/g, '').trim();
+    btn.classList.toggle('in-cart', inCart);
     if (inCart) {
-      btn.classList.add('bg-green-600', 'hover:bg-green-700');
-      btn.innerHTML = `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg> In Cart`;
+      btn.innerHTML = `<svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg> In Cart`;
     } else {
-      btn.classList.add('bg-orange-600', 'hover:bg-orange-700');
-      btn.innerHTML = `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg> Add to Cart`;
+      btn.innerHTML = `<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg> Add to Cart`;
     }
   }
 
@@ -119,197 +111,150 @@ function buildPage(p) {
   const images = [p.image, p.image, p.image];
 
   const slidesHTML = images.map(src => `
-    <div class="slider-slide flex-shrink-0" style="min-width:100%;height:100%;">
-      <img src="${src}" alt="${p.name}" class="w-full h-full object-contain" style="max-height:420px;">
+    <div class="slider-slide">
+      <img src="${src}" alt="${p.name}">
     </div>
   `).join('');
 
   const thumbsHTML = images.map((src, i) => `
-    <div class="slider-thumb aspect-square bg-white rounded-lg overflow-hidden cursor-pointer border-2 border-transparent ${i === 0 ? 'ring-2 ring-orange-500' : ''} transition p-1.5">
-      <img src="${src}" alt="View ${i + 1}" class="w-full h-full object-contain">
+    <div class="slider-thumb${i === 0 ? ' active' : ''}">
+      <img src="${src}" alt="View ${i + 1}">
     </div>
   `).join('');
 
-  const dotsHTML = images.map((_, i) => `
-    <div class="slider-dot ${i === 0 ? 'active' : ''}"></div>
+  const related = PRODUCTS
+    .filter(pr => pr.id !== p.id)
+    .sort((a, b) => (b.category === p.category ? 1 : 0) - (a.category === p.category ? 1 : 0))
+    .slice(0, 3);
+
+  const relatedHTML = related.map(pr => `
+    <a href="product.html?id=${pr.id}" class="related-card">
+      <div class="related-card__image">
+        <img src="${pr.image}" alt="${pr.name}" loading="lazy">
+      </div>
+      <div class="related-card__body">
+        <h3 class="related-card__name">${pr.name}</h3>
+        <p class="related-card__cat">${pr.category}</p>
+        <p class="related-card__price">$${pr.price.toFixed(2)}</p>
+      </div>
+    </a>
   `).join('');
 
   const specsHTML = Object.entries(p.specs).map(([k, v]) => `
-    <div class="flex flex-col">
-      <dt class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-0.5">${k}</dt>
-      <dd class="text-sm text-gray-900 font-medium flex items-start gap-1.5">
-        <svg class="w-4 h-4 text-orange-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <polyline points="20 6 9 17 4 12"/>
-        </svg>
-        ${v}
-      </dd>
+    <div class="specs-item">
+      <span class="specs-item__key">${k}</span>
+      <span class="specs-item__val">${v}</span>
     </div>
   `).join('');
 
   document.getElementById('productRoot').innerHTML = `
-    <!-- Breadcrumb -->
-    <nav class="flex items-center gap-2 text-sm text-gray-500 mb-6 flex-wrap">
-      <a href="catalog.html" class="hover:text-orange-600 transition font-medium">Products</a>
-      <span class="text-gray-300">›</span>
-      <a href="catalog.html" class="hover:text-orange-600 transition">${p.category}</a>
-      <span class="text-gray-300">›</span>
-      <span class="text-gray-800 font-medium truncate max-w-xs">${p.name}</span>
+    <nav class="breadcrumb">
+      <a href="catalog.html">Products</a>
+      <span class="breadcrumb__sep">/</span>
+      <span class="breadcrumb__current">${p.name}</span>
     </nav>
 
-    <!-- Product layout -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 mb-12">
+    <div class="product-page-grid">
 
-      <!-- ─── Image slider ─── -->
+      <!-- Left: image slider -->
       <div>
-        <div class="relative aspect-square bg-gray-100 rounded-lg overflow-hidden mb-3" id="sliderViewport">
-          <div class="slider-track w-full h-full" id="sliderTrack">${slidesHTML}</div>
-
-          <button id="sliderPrev" class="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/90 hover:bg-white rounded-full flex items-center justify-center shadow-lg transition" aria-label="Previous">
-            <svg class="w-5 h-5 text-gray-700" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        <div class="product-slider" id="sliderViewport">
+          <div class="slider-track" id="sliderTrack">${slidesHTML}</div>
+          <button id="sliderPrev" class="slider-btn slider-btn--prev" aria-label="Previous">
+            <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
           </button>
-          <button id="sliderNext" class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/90 hover:bg-white rounded-full flex items-center justify-center shadow-lg transition" aria-label="Next">
-            <svg class="w-5 h-5 text-gray-700" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          <button id="sliderNext" class="slider-btn slider-btn--next" aria-label="Next">
+            <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
           </button>
-
-          <div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-2">${dotsHTML}</div>
         </div>
-
-        <!-- Thumbnails -->
-        <div class="grid grid-cols-3 gap-2.5">${thumbsHTML}</div>
+        <div class="slider-thumbs">${thumbsHTML}</div>
       </div>
 
-      <!-- ─── Product info ─── -->
-      <div class="flex flex-col">
-        <span class="text-xs font-bold text-orange-600 uppercase tracking-widest mb-2">${p.category}</span>
-        <h1 class="text-3xl md:text-4xl font-bold text-gray-900 mb-3">${p.name}</h1>
+      <!-- Right: product info -->
+      <div class="product-info-col">
+        <h1 class="product-title">${p.name}</h1>
 
-        <div class="flex items-center gap-3 mb-4">
-          ${starsHTML(p.rating, true)}
-          <span class="text-sm font-semibold text-gray-800">${p.rating.toFixed(1)}</span>
-          <span class="text-sm text-gray-500">(${p.reviews} reviews)</span>
+        <div class="product-rating">
+          ${starsHTML(p.rating)}
+          <span class="product-rating__count">(${p.rating.toFixed(1)})</span>
         </div>
 
-        <div class="flex items-baseline gap-3 mb-5">
-          <span class="text-4xl font-bold text-gray-900">$${p.price.toFixed(2)}</span>
-          <span class="text-sm text-green-600 font-semibold bg-green-50 px-2 py-0.5 rounded">In Stock</span>
+        <div class="product-price">
+          <span class="product-price__amount">$${p.price.toFixed(2)}</span>
+          <span class="product-price__unit">/unit</span>
         </div>
 
-        <p class="text-gray-600 text-sm leading-relaxed mb-6">${p.description}</p>
-
-        <!-- Specs preview (3 key specs) -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6 pb-6 border-b border-gray-200">
-          ${Object.entries(p.specs).slice(0, 3).map(([k, v]) => `
-            <div class="text-center bg-gray-50 rounded-lg p-3">
-              <dt class="text-xs text-gray-500 mb-1">${k}</dt>
-              <dd class="text-sm font-semibold text-gray-900">${v}</dd>
+        <div class="product-badges">
+          <div class="product-badge">
+            <div class="product-badge__icon product-badge__icon--orange">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
             </div>
-          `).join('')}
-        </div>
-
-        <!-- Quantity -->
-        <div class="flex items-center gap-3 mb-4">
-          <label class="text-sm font-semibold text-gray-700">Quantity:</label>
-          <div class="flex items-center gap-2 border border-gray-300 rounded-lg overflow-hidden h-10">
-            <button id="qtyDec" class="w-10 h-full flex items-center justify-center hover:bg-gray-50 transition font-bold text-gray-700">−</button>
-            <input id="qtyInput" type="number" value="1" min="1" class="w-14 h-full text-center text-sm font-semibold border-x border-gray-300 focus:outline-none focus:ring-1 focus:ring-orange-500">
-            <button id="qtyInc" class="w-10 h-full flex items-center justify-center hover:bg-gray-50 transition font-bold text-gray-700">+</button>
+            <div>
+              <p class="product-badge__title">Quality Assured</p>
+              <p class="product-badge__sub">Premium grade material</p>
+            </div>
+          </div>
+          <div class="product-badge">
+            <div class="product-badge__icon product-badge__icon--blue">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 5v3h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+            </div>
+            <div>
+              <p class="product-badge__title">Fast Delivery</p>
+              <p class="product-badge__sub">2–5 business days</p>
+            </div>
+          </div>
+          <div class="product-badge">
+            <div class="product-badge__icon product-badge__icon--yellow">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+            </div>
+            <div>
+              <p class="product-badge__title">Warranty</p>
+              <p class="product-badge__sub">30-day guarantee</p>
+            </div>
           </div>
         </div>
 
-        <!-- CTA buttons -->
-        <div class="flex flex-col gap-3 mt-auto">
-          <button id="addToCartBtn"
-            class="w-full py-4 bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-lg flex items-center justify-center gap-2 transition text-sm">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <p class="qty-label">Quantity</p>
+        <div class="qty-control">
+          <button id="qtyDec" class="qty-control__btn">−</button>
+          <input id="qtyInput" type="number" value="1" min="1" class="qty-control__input">
+          <button id="qtyInc" class="qty-control__btn">+</button>
+        </div>
+
+        <div class="product-actions">
+          <button id="addToCartBtn" class="btn-add-to-cart">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/>
             </svg>
             Add to Cart
           </button>
-          <button id="viewCartBtn"
-            class="w-full py-4 border-2 border-orange-600 text-orange-600 hover:bg-orange-50 font-semibold rounded-lg transition text-sm flex items-center justify-center gap-2">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path d="M5 12h14M12 5l7 7-7 7"/>
-            </svg>
-            View Cart
-          </button>
+          <button id="viewCartBtn" class="btn-buy-now">Buy Now</button>
         </div>
-      </div>
-    </div>
 
-    <!-- ─── Full specs ─── -->
-    <div class="bg-gray-50 rounded-lg p-6 mb-6">
-      <h2 class="font-bold text-gray-900 mb-5">Product Specifications</h2>
-      <dl class="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-4">${specsHTML}</dl>
-    </div>
-
-    <!-- ─── Accordion ─── -->
-    <div class="bg-white border border-gray-200 rounded-lg overflow-hidden mb-10">
-
-      <div class="acc-item border-b border-gray-200">
-        <button class="acc-header w-full flex items-center justify-between px-6 py-4 hover:bg-gray-50 transition text-left" tabindex="0">
-          <span class="font-semibold text-gray-900 text-sm">Full Description</span>
-          <svg class="acc-icon w-4 h-4 text-gray-400 transition-transform duration-200 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
-        </button>
-        <div class="accordion-body open">
-          <div class="px-6 pb-5 text-sm text-gray-600 leading-relaxed">
-            <p>${p.description}</p>
-            <p class="mt-3">All BuildMart products are sourced from certified manufacturers and undergo rigorous quality control before reaching our customers. We stand behind every product with our 30-day satisfaction guarantee.</p>
-          </div>
+        <div class="product-description">
+          <h3 class="product-description__title">Description</h3>
+          <p class="product-description__text">${p.description}</p>
         </div>
-      </div>
 
-      <div class="acc-item border-b border-gray-200">
-        <button class="acc-header w-full flex items-center justify-between px-6 py-4 hover:bg-gray-50 transition text-left" tabindex="0">
-          <span class="font-semibold text-gray-900 text-sm">Specifications</span>
-          <svg class="acc-icon w-4 h-4 text-gray-400 transition-transform duration-200 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
-        </button>
-        <div class="accordion-body">
-          <div class="px-6 pb-5">
-            <dl class="space-y-3">
-              ${Object.entries(p.specs).map(([k, v]) => `
-                <div class="flex justify-between text-sm border-b border-gray-100 pb-2">
-                  <dt class="font-medium text-gray-500">${k}</dt>
-                  <dd class="text-gray-900 font-semibold text-right">${v}</dd>
-                </div>
-              `).join('')}
-            </dl>
-          </div>
-        </div>
-      </div>
-
-      <div class="acc-item border-b border-gray-200">
-        <button class="acc-header w-full flex items-center justify-between px-6 py-4 hover:bg-gray-50 transition text-left" tabindex="0">
-          <span class="font-semibold text-gray-900 text-sm">Shipping & Delivery</span>
-          <svg class="acc-icon w-4 h-4 text-gray-400 transition-transform duration-200 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
-        </button>
-        <div class="accordion-body">
-          <div class="px-6 pb-5 text-sm text-gray-600 space-y-2">
-            <p>• Free delivery on orders over $150</p>
-            <p>• Standard shipping: 3–5 business days</p>
-            <p>• Express shipping: 1–2 business days</p>
-            <p>• Bulk order discounts available — contact us for a quote</p>
-            <p>• Returns accepted within 30 days of delivery</p>
-          </div>
-        </div>
-      </div>
-
-      <div class="acc-item">
-        <button class="acc-header w-full flex items-center justify-between px-6 py-4 hover:bg-gray-50 transition text-left" tabindex="0">
-          <span class="font-semibold text-gray-900 text-sm">Customer Reviews</span>
-          <svg class="acc-icon w-4 h-4 text-gray-400 transition-transform duration-200 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
-        </button>
-        <div class="accordion-body">
-          <div class="px-6 pb-5 text-sm text-gray-600">
-            <div class="flex items-center gap-3 mb-3">
-              ${starsHTML(p.rating, true)}
-              <span class="text-2xl font-bold text-gray-900">${p.rating.toFixed(1)}</span>
-              <span class="text-gray-500">/ 5 based on ${p.reviews} reviews</span>
+        <div class="accordion">
+          <div class="acc-item">
+            <button class="acc-header" tabindex="0">
+              <span class="acc-header-title">Technical Specifications</span>
+              <svg class="acc-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="accordion-body">
+              <div class="acc-body-inner">
+                ${specsHTML}
+              </div>
             </div>
-            <p>Customers highly rate the quality and value of this product. Most reviewers noted excellent durability and accurate product descriptions.</p>
           </div>
         </div>
       </div>
+    </div>
 
+    <div class="related-section">
+      <h2 class="related-section__title">Related Products</h2>
+      <div class="related-grid">${relatedHTML}</div>
     </div>
   `;
 
@@ -326,12 +271,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (!product) {
     document.getElementById('productRoot').innerHTML = `
-      <div class="text-center py-24">
-        <p class="text-xl font-bold text-gray-700 mb-2">Product not found</p>
-        <p class="text-gray-500 mb-6">The product you're looking for doesn't exist or was removed.</p>
-        <a href="catalog.html" class="inline-flex items-center gap-2 px-6 py-3 bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-lg transition">
-          ← Back to Catalog
-        </a>
+      <div class="empty-cart">
+        <div class="empty-cart__icon-wrap">
+          <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+        </div>
+        <h2 class="empty-cart__title">Product Not Found</h2>
+        <p class="empty-cart__sub">The product you're looking for doesn't exist or was removed.</p>
+        <a href="catalog.html" class="empty-cart__btn">← Back to Catalog</a>
       </div>`;
     return;
   }
