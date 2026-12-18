@@ -4,7 +4,7 @@ import { icon } from './icons.js'
 import { buttonLabel, money, rating } from './layout.js'
 
 const id = Number(new URLSearchParams(location.search).get('id'))
-const product = products.find(item => item.id === id)
+const product = products.find((item) => item.id === id)
 
 function createGallery(images) {
   const slides = document.querySelector('#slides')
@@ -38,8 +38,10 @@ function createGallery(images) {
   prev.onclick = () => show(current - 1)
   next.onclick = () => show(current + 1)
   let start
-  slides.ontouchstart = event => { start = event.touches[0].clientX }
-  slides.ontouchend = event => {
+  slides.ontouchstart = (event) => {
+    start = event.touches[0].clientX
+  }
+  slides.ontouchend = (event) => {
     const distance = event.changedTouches[0].clientX - start
     if (Math.abs(distance) > 40) show(current + (distance < 0 ? 1 : -1))
   }
@@ -81,21 +83,28 @@ function showProduct() {
   const expand = document.querySelector('#expand')
   const specs = document.querySelector('#specifications')
   specs.querySelector('dl').innerHTML = Object.entries(product.specs)
-    .map(([key, value]) => `<dt>${key}</dt><dd>${value}</dd>`).join('')
+    .map(([key, value]) => `<dt>${key}</dt><dd>${value}</dd>`)
+    .join('')
   expand.insertAdjacentHTML('beforeend', icon('down'))
   expand.onclick = () => {
     specs.inert = !specs.inert
     expand.setAttribute('aria-expanded', !specs.inert)
   }
 
-  const related = products.filter(item => item.id !== id)
+  const related = products.filter((item) => item.id !== id)
   related.sort((a, b) => Number(b.category === product.category) - Number(a.category === product.category))
-  document.querySelector('.related .grid').innerHTML = related.slice(0, 3).map(item =>
-    `<a href="product.html?id=${item.id}"><img src="${item.images[0]}" alt="">${item.name}<b>${money(item.price)}</b></a>`
-  ).join('')
+  document.querySelector('.related .grid').innerHTML = related
+    .slice(0, 3)
+    .map(
+      (item) =>
+        `<a href="product.html?id=${item.id}"><img src="${item.images[0]}" alt="">${item.name}<b>${money(item.price)}</b></a>`,
+    )
+    .join('')
   createGallery(product.images)
   setupPurchase()
 }
 
 if (product) showProduct()
-else document.querySelector('main').innerHTML = '<h1>Product not found</h1><a href="catalog.html">Вернуться в каталог</a>'
+else
+  document.querySelector('main').innerHTML =
+    '<h1>Product not found</h1><a href="catalog.html">Вернуться в каталог</a>'

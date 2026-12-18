@@ -33,16 +33,21 @@ function card(product) {
 function render() {
   const checked = form.querySelector('input:checked')
   const results = selectProducts(products, {
-    min: min.value, max: max.value, rating: checked?.value,
-    query: search.value, category, sort: sort.value
+    min: min.value,
+    max: max.value,
+    rating: checked?.value,
+    query: search.value,
+    category,
+    sort: sort.value,
   })
-  document.querySelector('#count').textContent = 'Showing ' + results.length + (results.length === 1 ? ' product' : ' products')
+  document.querySelector('#count').textContent =
+    'Showing ' + results.length + (results.length === 1 ? ' product' : ' products')
   categoryButton.hidden = !category
   categoryButton.textContent = category + ' ×'
   grid.innerHTML = results.map(card).join('') || '<p>No products match your filters.</p>'
   const range = document.querySelector('.range')
-  range.style.setProperty('--start', min.value / max.max * 100 + '%')
-  range.style.setProperty('--end', max.value / max.max * 100 + '%')
+  range.style.setProperty('--start', (min.value / max.max) * 100 + '%')
+  range.style.setProperty('--end', (max.value / max.max) * 100 + '%')
   min.style.zIndex = min.valueAsNumber > max.max / 2 ? 2 : 0
   document.querySelector('output[for=min]').value = '$' + min.value
   document.querySelector('output[for=max]').value = '$' + max.value
@@ -57,7 +62,7 @@ function toggleFilters(open) {
 }
 
 toggle.onclick = () => toggleFilters(toggle.getAttribute('aria-expanded') !== 'true')
-form.oninput = event => {
+form.oninput = (event) => {
   const input = event.target
   if (input.type === 'checkbox') {
     for (const box of form.querySelectorAll('input:checked')) {
@@ -82,7 +87,7 @@ form.querySelector('button').onclick = () => {
 }
 categoryButton.onclick = clearCategory
 search.oninput = render
-search.form.onsubmit = event => {
+search.form.onsubmit = (event) => {
   event.preventDefault()
   search.blur()
   document.querySelector('.search').classList.remove('open')
@@ -90,7 +95,7 @@ search.form.onsubmit = event => {
   render()
 }
 sort.onchange = render
-grid.onclick = event => {
+grid.onclick = (event) => {
   const button = event.target.closest('button[data-id]')
   if (!button) return
   const id = Number(button.dataset.id)

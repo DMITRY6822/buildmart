@@ -4,6 +4,15 @@
   "type": "module",
   "scripts": {
     "start": "python -m http.server 8127 --bind 127.0.0.1 --directory storefront",
-    "test": "node --test"
+    "test": "node --test tests/*.test.js",
+    "lint": "eslint storefront/js tests backend/config backend/src backend/scripts backend/tests eslint.config.js",
+    "format": "prettier --write \"{backend/config,backend/scripts,backend/src,backend/tests,storefront/js,tests}/**/*.js\" eslint.config.js",
+    "format:check": "prettier --check \"{backend/config,backend/scripts,backend/src,backend/tests,storefront/js,tests}/**/*.js\" eslint.config.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3"
   }
 }
