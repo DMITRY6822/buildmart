@@ -7,11 +7,11 @@ import { existsSync } from 'node:fs'
 const products = [
   { id: 1, name: 'Пила', price: 250, rating: 4.5 },
   { id: 2, name: 'Дрель', price: 450, rating: 4.8 },
-  { id: 3, name: 'Щётка', price: 50, rating: 4.1 }
+  { id: 3, name: 'Щётка', price: 50, rating: 4.1 },
 ]
 
 test('Сортировка сохраняет исходный порядок в каталоге', () => {
-  const ids = sort => selectProducts(products, { sort }).map(item => item.id)
+  const ids = (sort) => selectProducts(products, { sort }).map((item) => item.id)
   assert.deepEqual(ids('name-asc'), [2, 1, 3])
   assert.deepEqual(ids('name-desc'), [3, 1, 2])
   assert.deepEqual(ids('price-asc'), [3, 1, 2])

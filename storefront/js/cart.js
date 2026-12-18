@@ -51,11 +51,11 @@ function render() {
   }
 }
 
-rows.onclick = event => {
+rows.onclick = (event) => {
   const button = event.target.closest('button')
   if (!button) return
   const id = Number(button.closest('article').dataset.id)
-  const row = getCart().rows.find(row => row.product.id === id)
+  const row = getCart().rows.find((row) => row.product.id === id)
   const delta = Number(button.dataset.change)
   changeQuantity(id, delta ? row.quantity + delta : 0)
   render()
@@ -69,7 +69,7 @@ code.oninput = () => {
   code.removeAttribute('aria-invalid')
 }
 
-form.onsubmit = event => {
+form.onsubmit = (event) => {
   event.preventDefault()
   if (!code.value.trim()) return
   if (applyPromo(code.value)) {
