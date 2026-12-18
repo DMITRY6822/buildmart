@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { calculateCart, isValidPromo, selectProducts, setQuantity } from '../js/shop.js'
-import { products as catalog } from '../js/products.js'
+import { calculateCart, isValidPromo, selectProducts, setQuantity } from '../storefront/js/shop.js'
+import { products as catalog } from '../storefront/js/products.js'
 import { existsSync } from 'node:fs'
 
 const products = [
@@ -56,8 +56,9 @@ test('Пример из макета и скидка на итоговую су�
 })
 
 test('У каждого товара минимум три локальных изображения', () => {
+  const storefront = new URL('../storefront/', import.meta.url)
   for (const product of catalog) {
     assert.ok(new Set(product.images).size >= 3)
-    for (const path of product.images) assert.ok(existsSync(path), path)
+    for (const path of product.images) assert.ok(existsSync(new URL(path, storefront)), path)
   }
 })
