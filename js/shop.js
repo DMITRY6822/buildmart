@@ -16,7 +16,7 @@ export function selectProducts(products, filters) {
     'price-desc': (a, b) => b.price - a.price,
     'rating': (a, b) => b.rating - a.rating
   }
-  if (comparisons[sort]) result.sort(comparisons[sort])
+  if (Object.hasOwn(comparisons, sort)) result.sort(comparisons[sort])
   return result
 }
 
