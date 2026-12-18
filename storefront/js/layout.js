@@ -2,7 +2,7 @@ import { products } from './products.js'
 import { updateBadge, inCart } from './store.js'
 import { icon } from './icons.js'
 
-export const money = value => '$' + value.toFixed(2)
+export const money = (value) => '$' + value.toFixed(2)
 
 export function rating(value) {
   const stars = Array.from({ length: 5 }, (_, i) => {
@@ -16,7 +16,7 @@ export function buttonLabel(id) {
   return inCart(id) ? icon('check') + ' In Cart' : icon('cart') + ' Add to Cart'
 }
 
-const categories = [...new Set(products.map(product => product.category))]
+const categories = [...new Set(products.map((product) => product.category))]
 document.querySelector('header').innerHTML = `
   <div class="container header-row">
     <a class="brand" href="catalog.html" aria-label="BuildMart">
@@ -26,7 +26,7 @@ document.querySelector('header').innerHTML = `
       <a href="catalog.html">Products</a>
       <details id="categories">
         <summary>Categories</summary>
-        <div>${categories.map(name => `<a href="catalog.html?category=${encodeURIComponent(name)}">${name}</a>`).join('')}</div>
+        <div>${categories.map((name) => `<a href="catalog.html?category=${encodeURIComponent(name)}">${name}</a>`).join('')}</div>
       </details>
       <button data-info="Deals">Deals</button>
       <a href="#about">About</a>
@@ -103,9 +103,10 @@ const info = {
   'Returns Policy': 'Contact support@buildmart.com about our 30-day guarantee.',
   FAQs: 'To change quantities, use the + and − controls in your cart. Enter a promo code below your items and select Apply.',
   'Shipping & Tracking': 'Estimated delivery takes 3–5 business days. Tracking is unavailable in this demo.',
-  'Privacy Policy': 'Your cart and promo code are saved in this browser. The demo does not send order or email details to a server.',
+  'Privacy Policy':
+    'Your cart and promo code are saved in this browser. The demo does not send order or email details to a server.',
   Newsletter: 'Subscriptions are unavailable in this demo. Your email has not been saved.',
-  Checkout: 'Checkout is unavailable in this demo. Your cart is saved and no order has been placed.'
+  Checkout: 'Checkout is unavailable in this demo. Your cart is saved and no order has been placed.',
 }
 
 function showInfo(title) {
@@ -143,16 +144,16 @@ searchToggle.onclick = () => {
   toggleMenu(search, searchToggle)
   if (search.classList.contains('open')) search.querySelector('input').focus()
 }
-document.addEventListener('keydown', event => {
+document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') closeMenus()
 })
-document.addEventListener('click', event => {
+document.addEventListener('click', (event) => {
   const button = event.target.closest('[data-info]')
   if (button) showInfo(button.dataset.info)
   if (button || event.target.closest('a') || !event.target.closest('header')) closeMenus()
   if (!categoryMenu.contains(event.target)) categoryMenu.open = false
 })
-document.querySelector('#newsletter').onsubmit = event => {
+document.querySelector('#newsletter').onsubmit = (event) => {
   event.preventDefault()
   showInfo('Newsletter')
   event.target.reset()

@@ -1,0 +1,27 @@
+{
+  "name": "buildmart-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "setup": "node scripts/setup-env.js",
+    "develop": "strapi develop --no-open",
+    "build": "strapi build",
+    "start": "strapi start",
+    "test": "node --env-file=.env --test tests/*.test.js",
+    "strapi": "strapi"
+  },
+  "dependencies": {
+    "@strapi/plugin-users-permissions": "5.67.0",
+    "@strapi/strapi": "5.67.0",
+    "better-sqlite3": "12.11.1",
+    "react": "^18.0.0",
+    "react-dom": "^18.0.0",
+    "react-router-dom": "^6.30.3",
+    "styled-components": "^6.0.0"
+  },
+  "engines": {
+    "node": ">=22.0.0 <=26.x.x",
+    "npm": ">=6.0.0"
+  }
+}

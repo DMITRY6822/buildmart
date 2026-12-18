@@ -9,7 +9,7 @@ function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(key) || '[]')
     for (const { id, quantity } of saved) {
-      if (products.some(p => p.id === id) && Number.isSafeInteger(quantity) && quantity > 0) {
+      if (products.some((p) => p.id === id) && Number.isSafeInteger(quantity) && quantity > 0) {
         items[id] = quantity
       }
     }
@@ -65,9 +65,9 @@ export function updateBadge() {
 }
 
 load()
-window.addEventListener('pageshow', event => {
+window.addEventListener('pageshow', (event) => {
   if (event.persisted) location.reload()
 })
-window.addEventListener('storage', event => {
+window.addEventListener('storage', (event) => {
   if (event.key === key || event.key === 'buildmart_promo') location.reload()
 })
