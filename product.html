@@ -1,130 +1,53 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Product — BuildMart</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%23ea580c' rx='16' width='100' height='100'/><text y='.9em' font-size='70' x='15'>🔨</text></svg>">
+  <link rel="icon" href="images/logo.svg">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/product.css">
+  <script type="module" src="js/product.js"></script>
 </head>
 <body>
-
-  <header class="site-header">
-    <div class="page-container">
-      <div class="site-header__inner">
-        <a href="catalog.html" class="site-header__logo">
-          <div class="logo-mark">BM</div>
-          <span class="logo-name">BuildMart</span>
-        </a>
-        <nav class="site-header__nav">
-          <a href="catalog.html" class="nav-link active">Products</a>
-          <a href="#" class="nav-link">Categories</a>
-          <a href="#" class="nav-link">Deals</a>
-          <a href="#" class="nav-link">About</a>
-        </nav>
-        <div class="header-search">
-          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
-          </svg>
-          <input type="text" placeholder="Search products...">
+  <header></header>
+  <main class="container">
+    <div class="breadcrumbs"><a href="catalog.html">Products</a> / <span id="name"></span></div>
+    <div class="details">
+      <section aria-label="Product images">
+        <div class="gallery">
+          <div id="slides"></div>
+          <button id="prev" aria-label="Previous image"></button>
+          <button id="next" aria-label="Next image"></button>
         </div>
-        <div class="site-header__actions">
-          <a href="cart.html" class="cart-link" aria-label="Cart">
-            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/>
-              <line x1="3" y1="6" x2="21" y2="6"/>
-              <path d="M16 10a4 4 0 01-8 0"/>
-            </svg>
-            <span class="cart-badge"></span>
-          </a>
-          <button id="burgerBtn" class="burger-btn" aria-label="Menu">
-            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <line x1="3" y1="6" x2="21" y2="6"/>
-              <line x1="3" y1="12" x2="21" y2="12"/>
-              <line x1="3" y1="18" x2="21" y2="18"/>
-            </svg>
-          </button>
+        <div id="thumbs"></div>
+      </section>
+      <section>
+        <h1></h1>
+        <div id="score"></div>
+        <p class="price"><strong id="price"></strong> /unit</p>
+        <div id="benefits"></div>
+        <label for="quantity">Quantity</label>
+        <div class="quantity">
+          <button id="decrease" class="outline" aria-label="Decrease quantity">−</button>
+          <input type="number" min="1" max="999" id="quantity" value="1">
+          <button id="increase" class="outline" aria-label="Increase quantity">+</button>
         </div>
-      </div>
-      <nav id="mobileNav" class="mobile-nav">
-        <a href="catalog.html" class="active">Products</a>
-        <a href="#">Categories</a>
-        <a href="#">Deals</a>
-        <a href="#">About</a>
-        <a href="cart.html">Cart</a>
-      </nav>
+        <button id="add" class="primary"></button>
+        <button id="buy" class="accent">Buy Now</button>
+        <h2>Description</h2>
+        <p id="description"></p>
+        <div class="panel specs">
+          <button id="expand" aria-expanded="false" aria-controls="specifications">Technical Specifications</button>
+          <div id="specifications" inert><dl></dl></div>
+        </div>
+      </section>
     </div>
-  </header>
-
-  <main class="page-main">
-    <div class="page-container page-section" id="productRoot">
-      <div class="loading-state">
-        <div class="spinner"></div>
-        <p>Loading product…</p>
-      </div>
-    </div>
+    <section class="related">
+      <h2>Related Products</h2>
+      <div class="grid"></div>
+    </section>
   </main>
-
-  <footer class="site-footer">
-    <div class="page-container">
-      <div class="footer-grid">
-        <div>
-          <p class="footer-brand__name">BuildMart</p>
-          <p class="footer-brand__desc">Your trusted source for premium building materials and construction supplies since 1995.</p>
-          <div class="footer-social">
-            <a href="#" aria-label="Facebook">
-              <svg fill="currentColor" viewBox="0 0 24 24"><path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"/></svg>
-            </a>
-            <a href="#" aria-label="Twitter">
-              <svg fill="currentColor" viewBox="0 0 24 24"><path d="M22 4s-.7 2.1-2 3.4c1.6 10-9.4 17.3-18 11.6 2.2.1 4.4-.6 6-2C3 15.5.5 9.6 3 5c2.2 2.6 5.6 4.1 9 4-.9-4.2 4-6.6 7-3.8 1.1 0 3-1.2 3-1.2z"/></svg>
-            </a>
-            <a href="#" aria-label="Instagram">
-              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.5" fill="currentColor"/></svg>
-            </a>
-            <a href="#" aria-label="LinkedIn">
-              <svg fill="currentColor" viewBox="0 0 24 24"><path d="M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg>
-            </a>
-          </div>
-        </div>
-        <div>
-          <h4 class="footer-col__title">Quick Links</h4>
-          <ul class="footer-col__links">
-            <li><a href="#">About Us</a></li>
-            <li><a href="catalog.html">Products</a></li>
-            <li><a href="#">Delivery Info</a></li>
-            <li><a href="#">Returns Policy</a></li>
-          </ul>
-        </div>
-        <div>
-          <h4 class="footer-col__title">Customer Service</h4>
-          <ul class="footer-col__links">
-            <li><a href="#">Contact Us</a></li>
-            <li><a href="#">FAQs</a></li>
-            <li><a href="#">Shipping &amp; Tracking</a></li>
-            <li><a href="#">Privacy Policy</a></li>
-          </ul>
-        </div>
-        <div>
-          <h4 class="footer-col__title">Newsletter</h4>
-          <p class="footer-newsletter__desc">Subscribe for updates and exclusive deals.</p>
-          <div class="footer-newsletter__form">
-            <input type="email" class="footer-newsletter__input" placeholder="Your email">
-            <button class="footer-newsletter__btn" aria-label="Subscribe">
-              <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-            </button>
-          </div>
-        </div>
-      </div>
-      <div class="footer-contact">
-        <div><p class="footer-contact__label">Phone</p><p class="footer-contact__value">1-800-BUILD-MART</p></div>
-        <div><p class="footer-contact__label">Email</p><p class="footer-contact__value">support@buildmart.com</p></div>
-        <div><p class="footer-contact__label">Address</p><p class="footer-contact__value">123 Construction Ave, Builder City, BC 12345</p></div>
-      </div>
-      <div class="footer-bottom">© 2026 BuildMart. All rights reserved.</div>
-    </div>
-  </footer>
-
-  <script src="js/store.js"></script>
-  <script src="js/product.js"></script>
+  <footer></footer>
 </body>
 </html>
