@@ -36,6 +36,23 @@ test('CORS разрешает запросы с витрины', async () => {
   assert.match(response.headers.get('access-control-allow-headers'), /\bcontent-type\b/i)
 })
 
+test('CORS разрешает витрине передать токен и ключ заказа', async () => {
+  const origin = process.env.STOREFRONT_ORIGIN
+  const headers = ['authorization', 'content-type', 'idempotency-key']
+  const response = await fetch(server + '/api/orders', {
+    method: 'OPTIONS',
+    headers: {
+      Origin: origin,
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': headers.join(', '),
+    },
+  })
+  assert.equal(response.status, 204)
+  assert.equal(response.headers.get('access-control-allow-origin'), origin)
+  const allowed = response.headers.get('access-control-allow-headers').toLowerCase().split(/,\s*/)
+  for (const header of headers) assert.ok(allowed.includes(header))
+})
+
 test('CORS не разрешает посторонний источник', async () => {
   const response = await checkOrigin('https://other.example')
   assert.equal(response.headers.get('access-control-allow-origin'), null)
