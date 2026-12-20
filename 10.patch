@@ -1,0 +1,484 @@
+diff --git a/README.md b/README.md
+index 93e9b42..08844ff 100644
+--- a/README.md
++++ b/README.md
+@@ -70,7 +70,8 @@ npm run develop
+ | `cart.html`, `js/cart.js` | Список покупок, промокод и итог заказа |
+ | `js/products.js` | Исходные данные для импорта в Strapi |
+ | `js/api.js`, `js/account.js` | Запросы к серверу, сопоставление артикулов и управление сессией |
+-| `js/shop.js` | Функции отбора товаров и расчёта стоимости |
++| `js/quote.js` | Запрос итоговой стоимости и проверка промокода через Strapi |
++| `js/shop.js` | Изменение количества и функции для локальных тестов |
+ | `js/store.js` | Изменение корзины, сохранение в localStorage и обновление счётчика |
+ | `js/layout.js`, `js/icons.js` | Общие элементы страниц, форматирование цен и иконки |
+ | `css/style.css`, `css/*.css` | Общие стили и стили отдельных страниц |
+@@ -79,7 +80,7 @@ npm run develop
+ 
+ При нажатии Add to Cart функция `addProduct` увеличивает количество товара по его идентификатору. В localStorage сохраняются пары `id` и `quantity` под ключом `buildmart_cart`. После загрузки страницы магазин сопоставляет их с каталогом. Счётчик показывает сумму всех количеств.
+ 
+-Функция `calculateCart` считает стоимость в центах, прибавляет налог 8% из макета и применяет скидку 10% по коду `SAVE10`. Промокод хранится в `buildmart_promo` и сбрасывается при удалении последней позиции.
++При открытии корзины, изменении количества и вводе промокода витрина отправляет артикулы и количества в [API расчёта корзины](docs/cart-api.md). Сервер берёт цены из каталога, проверяет остатки, прибавляет налог 8% и применяет скидку 10% по коду `SAVE10`. В `buildmart_promo` сохраняется только подтверждённый код. Кнопка Remove снимает скидку. При удалении последней позиции код сбрасывается. Если связь прервалась, нажмите Try again для нового расчёта.
+ 
+ Например, Exterior Paint Set и Premium Lumber Planks вместе стоят $135.98. С налогом получается $146.86. Промокод уменьшает эту сумму на $14.69 до $132.17.
+ 
+@@ -101,6 +102,6 @@ npm run format:check
+ 
+ ## Границы прототипа
+ 
+-Оформление заказа и подписка показывают информационное окно. Корзина использует цены из API, а налог и скидку пока рассчитывает браузер. Заказы на сервер не отправляются.
++Оформление заказа и подписка показывают информационное окно. Сервер рассчитывает итог без создания заказа и резервирования товара.
+ 
+ [Макет Figma](https://www.figma.com/design/R5Mf1DmeVrcBBDUFQw02NY/Practice-2026?node-id=2-2&p=f). Основные фотографии взяты из исходного репозитория. Дополнительные изображения иллюстрируют материалы и их применение. Шрифт Inter распространяется по [лицензии OFL](storefront/fonts/LICENSE).
+diff --git a/storefront/cart.html b/storefront/cart.html
+index 259d594..aec101c 100644
+--- a/storefront/cart.html
++++ b/storefront/cart.html
+@@ -12,6 +12,7 @@
+ <body>
+   <header></header>
+   <main class="container">
++    <div id="cart-notice" class="notice" role="status" hidden></div>
+     <section id="empty" hidden>
+       <h1>Your Cart is Empty</h1>
+       <p>Start shopping to add items to your cart</p>
+@@ -40,7 +41,7 @@
+           <div class="panel summary">
+             <h2>Order Summary</h2>
+             <div id="totals" aria-live="polite"></div>
+-            <button class="primary" data-info="Checkout">Proceed to Checkout</button>
++            <button class="primary" data-info="Checkout" disabled>Proceed to Checkout</button>
+             <a class="outline" href="catalog.html">Continue Shopping</a>
+           </div>
+           <div class="panel shipping">
+diff --git a/storefront/css/cart.css b/storefront/css/cart.css
+index 8f78786..37b4761 100644
+--- a/storefront/css/cart.css
++++ b/storefront/css/cart.css
+@@ -32,6 +32,10 @@
+ #totals p { margin-bottom: 12px; color: var(--text); }
+ #totals h2 { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 24px; }
+ #totals .success, #message.success { color: #12743b; }
++#cart-notice p + p { margin-top: 12px; }
++#cart-notice button { margin: 4px; }
++#cart-notice, .item b { overflow-wrap: anywhere; }
++#totals[aria-busy="true"] { color: var(--muted); }
+ .summary button, .summary a { width: 100%; }
+ .summary button { padding: 16px; }
+ .summary a { padding: 12px; margin-top: 24px; }
+diff --git a/storefront/js/api.js b/storefront/js/api.js
+index 14836a8..2283e31 100644
+--- a/storefront/js/api.js
++++ b/storefront/js/api.js
+@@ -15,6 +15,8 @@ export async function api(route, { body, token, signal } = {}) {
+   if (!response.ok) {
+     const error = new Error('Request failed')
+     error.status = response.status
++    const payload = await response.json().catch(() => null)
++    error.details = payload?.error?.details
+     throw error
+   }
+   return response.json()
+diff --git a/storefront/js/cart.js b/storefront/js/cart.js
+index 1877123..36d5d6a 100644
+--- a/storefront/js/cart.js
++++ b/storefront/js/cart.js
+@@ -1,5 +1,6 @@
+-import { byIds, skuFor, idFor, escapeHtml as html, retry } from './api.js'
+-import { cartIds, getCart, changeQuantity, applyPromo } from './store.js'
++import { idFor, productFrom, escapeHtml as html, retry } from './api.js'
++import { quoteCart } from './quote.js'
++import { cartItems, savedPromo, changeQuantity, rememberPromo } from './store.js'
+ import { money } from './layout.js'
+ import { icon } from './icons.js'
+ 
+@@ -14,101 +15,184 @@ document.querySelector('.summary button').insertAdjacentHTML('beforeend', icon('
+ document.querySelector('.shipping p').insertAdjacentHTML('afterbegin', icon('calendar'))
+ document.querySelector('.shipping p:last-child').insertAdjacentHTML('afterbegin', icon('pin'))
+ 
+-function cartRow({ product, quantity, total }) {
++function cartRow(item) {
++  const { sku, quantity } = item
++  const line = lines.get(sku)
++  const product = productFrom({
++    sku,
++    name: line?.name ?? sku,
++    priceCents: line?.priceCents,
++    category: { name: line?.category },
++    images: line?.imageUrl ? [{ url: line.imageUrl }] : [],
++  })
+   const link = 'product.html?id=' + encodeURIComponent(product.id)
+-  return `<article class="row" data-id="${html(product.id)}">
++  return `<article class="row" data-id="${html(product.id)}" data-sku="${html(sku)}">
+     <a class="item" href="${link}">
+       <img src="${html(product.images[0])}" alt="">
+       <div><b>${html(product.name)}</b><small>${html(product.category)}</small></div>
+     </a>
+-    <div class="unit"><small>Price: </small><b>${money(product.price)}</b></div>
++    <div class="unit"><small>Price: </small><b>${line ? money(product.price) : '—'}</b></div>
+     <div class="stepper">
+       <button data-change="-1" aria-label="Decrease ${html(product.name)}" ${quantity === 1 ? 'disabled' : ''}>−</button>
+       <b>${quantity}</b>
+-      <button data-change="1" aria-label="Increase ${html(product.name)}">+</button>
++      <button data-change="1" ${line && quantity >= line.stock ? 'disabled' : ''} aria-label="Increase ${html(product.name)}">+</button>
+     </div>
+-    <div class="line-total"><small>Total:</small><b>${money(total)}</b></div>
++    <div class="line-total"><small>Total:</small><b>${line && !pending && line.quantity === quantity ? money(line.lineTotalCents / 100) : '—'}</b></div>
+     <button class="remove" data-change="0" aria-label="Remove ${html(product.name)}">${icon('trash')}<span>Remove</span></button>
+   </article>`
+ }
+ 
+-let products = []
+-const notice = document.createElement('div')
+-notice.className = 'notice'
+-notice.setAttribute('role', 'status')
+-document.querySelector('main').prepend(notice)
++const notice = document.querySelector('#cart-notice')
++const totals = document.querySelector('#totals')
++const checkout = document.querySelector('.summary button')
++const cart = document.querySelector('#cart')
++const empty = document.querySelector('#empty')
++const lines = new Map()
++let controller
++let pending = false
+ 
+-function render() {
+-  const unavailable = cartIds().filter((id) => !products.some((product) => product.id === id))
+-  notice.hidden = !unavailable.length
+-  notice.replaceChildren()
+-  for (const id of unavailable) {
++function drawRows() {
++  const focused = rows.contains(document.activeElement) ? document.activeElement : null
++  const id = focused?.closest('article')?.dataset.id
++  const change = focused?.dataset.change
++  rows.innerHTML = cartItems().map(cartRow).join('')
++  if (id && change) {
++    const row = rows.querySelector('[data-id="' + CSS.escape(id) + '"]')
++    row?.querySelector('[data-change="' + change + '"]')?.focus({ preventScroll: true })
++  }
++}
++
++function showTotals(quote) {
++  const { subtotalCents, taxCents, discountCents, totalCents, promoCode } = quote
++  totals.innerHTML = `
++    <p>Subtotal <span>${money(subtotalCents / 100)}</span></p>
++    <p>Tax (8%) <span>${money(taxCents / 100)}</span></p>
++    ${promoCode ? `<p class="success">${html(promoCode)} (−10%) <span>−${money(discountCents / 100)}</span></p>` : ''}
++    <h2>Total <span>${money(totalCents / 100)}</span></h2>`
++  checkout.disabled = false
++}
++
++function showIssues(issues) {
++  notice.hidden = false
++  for (const { sku, available } of issues) {
+     const line = document.createElement('p')
+-    const remove = document.createElement('button')
+-    remove.className = 'outline'
+-    remove.textContent = 'Remove'
+-    remove.onclick = () => {
+-      changeQuantity(id, 0)
+-      render()
++    const name = lines.get(sku)?.name ?? sku
++    line.append(name + (available ? ' • Only ' + available + ' available. ' : ' is no longer available. '))
++    const choice = (quantity, label) => {
++      const button = document.createElement('button')
++      button.type = 'button'
++      button.className = 'outline'
++      button.textContent = label
++      button.onclick = () => {
++        changeQuantity(idFor(sku), quantity)
++        refresh()
++      }
++      line.append(button)
+     }
+-    line.append(skuFor(id) + ' is no longer available. ', remove)
++    if (available) choice(available, 'Use ' + available)
++    choice(0, 'Remove')
+     notice.append(line)
+   }
+-  const cart = getCart(products)
+-  document.querySelector('#empty').hidden = cart.count > 0
+-  document.querySelector('#cart').hidden = cart.count === 0
+-  rows.innerHTML = cart.rows.map(cartRow).join('')
+-  document.querySelector('#totals').innerHTML = `
+-    <p>Subtotal <span>${money(cart.subtotal)}</span></p>
+-    <p>Tax (8%) <span>${money(cart.tax)}</span></p>
+-    ${cart.discount ? `<p class="success">SAVE10 (−10%) <span>−${money(cart.discount)}</span></p>` : ''}
+-    <h2>Total <span>${money(cart.total)}</span></h2>`
+-  if (cart.discount) {
+-    code.value = 'SAVE10'
+-    code.disabled = true
+-    submit.disabled = true
+-    submit.textContent = 'Applied'
+-    message.className = 'success'
+-    message.textContent = '10% discount applied'
++}
++
++function updateForm() {
++  const applied = savedPromo()
++  if (applied) code.value = applied
++  code.disabled = pending || Boolean(applied)
++  submit.textContent = applied ? 'Remove' : 'Apply'
++  submit.disabled = pending || !code.value.trim()
++}
++
++async function refresh(candidate = savedPromo()) {
++  controller?.abort()
++  controller = new AbortController()
++  const { signal } = controller
++  const items = cartItems()
++  notice.hidden = true
++  notice.replaceChildren()
++  message.textContent = ''
++  message.className = ''
++  code.removeAttribute('aria-invalid')
++  empty.hidden = items.length > 0
++  cart.hidden = items.length === 0
++  checkout.disabled = true
++  if (!items.length) {
++    rows.replaceChildren()
++    totals.replaceChildren()
++    return
++  }
++  pending = true
++  updateForm()
++  drawRows()
++  totals.setAttribute('aria-busy', 'true')
++  totals.textContent = 'Updating total…'
++  let rejected = false
++  try {
++    let quote
++    try {
++      quote = await quoteCart(items, candidate, signal)
++    } catch (error) {
++      if (signal.aborted || error.details?.code !== 'INVALID_PROMO') throw error
++      rejected = true
++      rememberPromo('')
++      quote = await quoteCart(items, '', signal)
++    }
++    if (signal.aborted) return
++    lines.clear()
++    for (const item of quote.items) lines.set(item.sku, item)
++    rememberPromo(quote.promoCode)
++    showTotals(quote)
++    if (rejected) {
++      message.textContent = 'Неверный промокод'
++      message.setAttribute('lang', 'ru')
++      code.setAttribute('aria-invalid', 'true')
++    } else if (quote.promoCode) {
++      message.removeAttribute('lang')
++      message.textContent = '10% discount applied'
++      message.className = 'success'
++    } else if (!candidate) {
++      code.value = ''
++    }
++  } catch (error) {
++    if (signal.aborted) return
++    totals.textContent = 'Total unavailable'
++    notice.hidden = false
++    if (error.details?.code === 'UNAVAILABLE_ITEMS') {
++      showIssues(error.details.issues)
++    } else if (error.details?.code === 'INVALID_CART') {
++      notice.textContent = 'Check your quantities and keep up to 100 different items in the cart.'
++    } else {
++      retry(notice, () => refresh(candidate), 'Could not update the total. Your items are saved.')
++    }
++  } finally {
++    if (!signal.aborted) {
++      pending = false
++      totals.removeAttribute('aria-busy')
++      updateForm()
++      drawRows()
++    }
+   }
+ }
+ 
+ rows.onclick = (event) => {
+-  const button = event.target.closest('button')
++  const button = event.target.closest('button[data-change]')
+   if (!button) return
+-  const id = idFor(skuFor(button.closest('article').dataset.id))
+-  const row = getCart(products).rows.find((row) => row.product.id === id)
++  const sku = button.closest('article').dataset.sku
++  const item = cartItems().find((item) => item.sku === sku)
++  if (!item) return
+   const delta = Number(button.dataset.change)
+-  changeQuantity(id, delta ? row.quantity + delta : 0)
+-  render()
+-  const next = rows.querySelector(`[data-id="${CSS.escape(String(id))}"] [data-change="${delta}"]`)
+-  if (next && !next.disabled) next.focus({ preventScroll: true })
++  changeQuantity(idFor(sku), delta ? item.quantity + delta : 0)
++  refresh()
+ }
+ 
+ code.oninput = () => {
+-  submit.disabled = !code.value.trim()
++  updateForm()
+   message.textContent = ''
+   code.removeAttribute('aria-invalid')
+ }
+-
+ form.onsubmit = (event) => {
+   event.preventDefault()
+-  if (!code.value.trim()) return
+-  if (applyPromo(code.value)) {
+-    render()
+-  } else {
+-    message.textContent = 'Неверный промокод'
+-    code.setAttribute('aria-invalid', 'true')
+-  }
++  if (!pending && code.value.trim()) refresh(savedPromo() ? '' : code.value.trim())
+ }
+ 
+-async function loadCart() {
+-  notice.textContent = 'Loading cart…'
+-  try {
+-    products = await byIds(cartIds())
+-    render()
+-  } catch {
+-    retry(notice, loadCart, 'Cart unavailable. Your items are saved.')
+-  }
+-}
+-loadCart()
++refresh()
+diff --git a/storefront/js/quote.js b/storefront/js/quote.js
+new file mode 100644
+index 0000000..e77c842
+--- /dev/null
++++ b/storefront/js/quote.js
+@@ -0,0 +1,9 @@
++import { api } from './api.js'
++
++export async function quoteCart(items, promoCode, signal) {
++  const { data } = await api('cart/quote', {
++    body: { items: items.map(({ sku, quantity }) => ({ sku, quantity })), promoCode },
++    signal,
++  })
++  return data
++}
+diff --git a/storefront/js/store.js b/storefront/js/store.js
+index ebef69a..878e001 100644
+--- a/storefront/js/store.js
++++ b/storefront/js/store.js
+@@ -1,5 +1,5 @@
+ import { skuFor, idFor } from './api.js'
+-import { calculateCart, isValidPromo, setQuantity } from './shop.js'
++import { setQuantity } from './shop.js'
+ 
+ const key = 'buildmart_cart'
+ const items = Object.create(null)
+@@ -14,7 +14,7 @@ function load() {
+         items[idFor(sku)] = quantity
+       }
+     }
+-    promo = localStorage.getItem('buildmart_promo') || ''
++    if (cartIds().length) promo = localStorage.getItem('buildmart_promo') || ''
+   } catch {
+     promo = ''
+   }
+@@ -33,12 +33,16 @@ function save() {
+   updateBadge()
+ }
+ 
+-export function cartIds() {
++function cartIds() {
+   return Object.keys(items).map((key) => idFor(skuFor(key)))
+ }
+ 
+-export function getCart(products) {
+-  return calculateCart(products, items, promo)
++export function cartItems() {
++  return cartIds().map((id) => ({ sku: skuFor(id), quantity: items[id] }))
++}
++
++export function savedPromo() {
++  return promo
+ }
+ 
+ export function changeQuantity(id, quantity) {
+@@ -54,11 +58,10 @@ export function addProduct(id, amount = 1) {
+   changeQuantity(id, (items[id] || 0) + amount)
+ }
+ 
+-export function applyPromo(code) {
+-  if (!isValidPromo(code)) return false
+-  promo = 'SAVE10'
++export function rememberPromo(code) {
++  if (promo === code) return
++  promo = code
+   save()
+-  return true
+ }
+ 
+ export function updateBadge() {
+diff --git a/tests/quote.test.js b/tests/quote.test.js
+new file mode 100644
+index 0000000..d05810e
+--- /dev/null
++++ b/tests/quote.test.js
+@@ -0,0 +1,66 @@
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import { quoteCart } from '../storefront/js/quote.js'
++
++test('В запрос попадают только артикулы, количество и промокод', async (t) => {
++  const items = [{ sku: 'BM-005', quantity: 2 }]
++  const data = { items, totalCents: 9876, promoCode: 'SAVE10' }
++  t.mock.method(globalThis, 'fetch', async (url, options) => {
++    assert.equal(new URL(url).pathname, '/api/cart/quote')
++    assert.equal(options.method, 'POST')
++    assert.deepEqual(JSON.parse(options.body), { items, promoCode: 'SAVE10' })
++    return Response.json({ data })
++  })
++  const quote = await quoteCart([{ ...items[0], priceCents: 1 }], 'SAVE10')
++  assert.deepEqual(quote, data)
++})
++
++test('Витрина различает отклонённый код, нехватку товара и сбой сервера', async (t) => {
++  for (const [status, details] of [
++    [400, { code: 'INVALID_PROMO' }],
++    [409, { code: 'UNAVAILABLE_ITEMS', issues: [{ sku: 'A', available: 1 }] }],
++    [500, undefined],
++  ]) {
++    const fetch = t.mock.method(globalThis, 'fetch', async () =>
++      status === 500 ? new Response('error', { status }) : Response.json({ error: { details } }, { status }),
++    )
++    await assert.rejects(quoteCart([{ sku: 'A', quantity: 2 }], 'BAD'), (error) => {
++      assert.equal(error.status, status)
++      assert.deepEqual(error.details, details)
++      return true
++    })
++    fetch.mock.restore()
++  }
++})
++
++test('Ошибка сети не меняет сохранённые позиции и скидку', async (t) => {
++  const entries = new Map([
++    ['buildmart_cart', JSON.stringify([{ id: 5, quantity: 1 }])],
++    ['buildmart_promo', 'SAVE10'],
++  ])
++  const storage = { getItem: (key) => entries.get(key), setItem: (key, value) => entries.set(key, value) }
++  const globals = {
++    localStorage: storage,
++    window: { addEventListener() {} },
++    document: { querySelector: () => ({ parentElement: { setAttribute() {} } }) },
++  }
++  for (const [key, value] of Object.entries(globals)) {
++    const old = Object.getOwnPropertyDescriptor(globalThis, key)
++    Object.defineProperty(globalThis, key, { configurable: true, value })
++    t.after(() => {
++      if (old) Object.defineProperty(globalThis, key, old)
++      else delete globalThis[key]
++    })
++  }
++  const store = await import('../storefront/js/store.js')
++  store.changeQuantity(5, 2)
++  t.mock.method(globalThis, 'fetch', async () => {
++    throw new TypeError('offline')
++  })
++  await assert.rejects(quoteCart(store.cartItems(), store.savedPromo()), /offline/)
++  assert.deepEqual(store.cartItems(), [{ sku: 'BM-005', quantity: 2 }])
++  assert.deepEqual(JSON.parse(entries.get('buildmart_cart')), [{ id: 5, quantity: 2 }])
++  assert.equal(entries.get('buildmart_promo'), 'SAVE10')
++  store.changeQuantity(5, 0)
++  assert.equal(entries.get('buildmart_promo'), '')
++})
