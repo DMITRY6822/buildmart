@@ -5,6 +5,7 @@
   "type": "commonjs",
   "scripts": {
     "setup": "node scripts/setup-env.js",
+    "seed": "node --env-file=.env scripts/seed.js",
     "develop": "strapi develop --no-open",
     "build": "strapi build",
     "start": "strapi start",
