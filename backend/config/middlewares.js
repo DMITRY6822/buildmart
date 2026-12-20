@@ -6,6 +6,7 @@ module.exports = ({ env }) => [
     name: 'strapi::cors',
     config: {
       origin: [env('STOREFRONT_ORIGIN', 'http://127.0.0.1:8127')],
+      headers: ['Content-Type', 'Authorization', 'Origin', 'Accept', 'Idempotency-Key'],
       credentials: true,
     },
   },

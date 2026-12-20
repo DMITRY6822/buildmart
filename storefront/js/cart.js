@@ -1,5 +1,6 @@
-import { byIds, skuFor, idFor, escapeHtml as html, retry } from './api.js'
-import { cartIds, getCart, changeQuantity, applyPromo } from './store.js'
+import { idFor, productFrom, escapeHtml as html, retry } from './api.js'
+import { quoteCart } from './quote.js'
+import { cartItems, savedPromo, changeQuantity, rememberPromo } from './store.js'
 import { money } from './layout.js'
 import { icon } from './icons.js'
 
@@ -14,101 +15,184 @@ document.querySelector('.summary button').insertAdjacentHTML('beforeend', icon('
 document.querySelector('.shipping p').insertAdjacentHTML('afterbegin', icon('calendar'))
 document.querySelector('.shipping p:last-child').insertAdjacentHTML('afterbegin', icon('pin'))
 
-function cartRow({ product, quantity, total }) {
+function cartRow(item) {
+  const { sku, quantity } = item
+  const line = lines.get(sku)
+  const product = productFrom({
+    sku,
+    name: line?.name ?? sku,
+    priceCents: line?.priceCents,
+    category: { name: line?.category },
+    images: line?.imageUrl ? [{ url: line.imageUrl }] : [],
+  })
   const link = 'product.html?id=' + encodeURIComponent(product.id)
-  return `<article class="row" data-id="${html(product.id)}">
+  return `<article class="row" data-id="${html(product.id)}" data-sku="${html(sku)}">
     <a class="item" href="${link}">
       <img src="${html(product.images[0])}" alt="">
       <div><b>${html(product.name)}</b><small>${html(product.category)}</small></div>
     </a>
-    <div class="unit"><small>Price: </small><b>${money(product.price)}</b></div>
+    <div class="unit"><small>Price: </small><b>${line ? money(product.price) : '—'}</b></div>
     <div class="stepper">
       <button data-change="-1" aria-label="Decrease ${html(product.name)}" ${quantity === 1 ? 'disabled' : ''}>−</button>
       <b>${quantity}</b>
-      <button data-change="1" aria-label="Increase ${html(product.name)}">+</button>
+      <button data-change="1" ${line && quantity >= line.stock ? 'disabled' : ''} aria-label="Increase ${html(product.name)}">+</button>
     </div>
-    <div class="line-total"><small>Total:</small><b>${money(total)}</b></div>
+    <div class="line-total"><small>Total:</small><b>${line && !pending && line.quantity === quantity ? money(line.lineTotalCents / 100) : '—'}</b></div>
     <button class="remove" data-change="0" aria-label="Remove ${html(product.name)}">${icon('trash')}<span>Remove</span></button>
   </article>`
 }
 
-let products = []
-const notice = document.createElement('div')
-notice.className = 'notice'
-notice.setAttribute('role', 'status')
-document.querySelector('main').prepend(notice)
+const notice = document.querySelector('#cart-notice')
+const totals = document.querySelector('#totals')
+const checkout = document.querySelector('.summary button')
+const cart = document.querySelector('#cart')
+const empty = document.querySelector('#empty')
+const lines = new Map()
+let controller
+let pending = false
 
-function render() {
-  const unavailable = cartIds().filter((id) => !products.some((product) => product.id === id))
-  notice.hidden = !unavailable.length
-  notice.replaceChildren()
-  for (const id of unavailable) {
+function drawRows() {
+  const focused = rows.contains(document.activeElement) ? document.activeElement : null
+  const id = focused?.closest('article')?.dataset.id
+  const change = focused?.dataset.change
+  rows.innerHTML = cartItems().map(cartRow).join('')
+  if (id && change) {
+    const row = rows.querySelector('[data-id="' + CSS.escape(id) + '"]')
+    row?.querySelector('[data-change="' + change + '"]')?.focus({ preventScroll: true })
+  }
+}
+
+function showTotals(quote) {
+  const { subtotalCents, taxCents, discountCents, totalCents, promoCode } = quote
+  totals.innerHTML = `
+    <p>Subtotal <span>${money(subtotalCents / 100)}</span></p>
+    <p>Tax (8%) <span>${money(taxCents / 100)}</span></p>
+    ${promoCode ? `<p class="success">${html(promoCode)} (−10%) <span>−${money(discountCents / 100)}</span></p>` : ''}
+    <h2>Total <span>${money(totalCents / 100)}</span></h2>`
+  checkout.disabled = false
+}
+
+function showIssues(issues) {
+  notice.hidden = false
+  for (const { sku, available } of issues) {
     const line = document.createElement('p')
-    const remove = document.createElement('button')
-    remove.className = 'outline'
-    remove.textContent = 'Remove'
-    remove.onclick = () => {
-      changeQuantity(id, 0)
-      render()
+    const name = lines.get(sku)?.name ?? sku
+    line.append(name + (available ? ' • Only ' + available + ' available. ' : ' is no longer available. '))
+    const choice = (quantity, label) => {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'outline'
+      button.textContent = label
+      button.onclick = () => {
+        changeQuantity(idFor(sku), quantity)
+        refresh()
+      }
+      line.append(button)
     }
-    line.append(skuFor(id) + ' is no longer available. ', remove)
+    if (available) choice(available, 'Use ' + available)
+    choice(0, 'Remove')
     notice.append(line)
   }
-  const cart = getCart(products)
-  document.querySelector('#empty').hidden = cart.count > 0
-  document.querySelector('#cart').hidden = cart.count === 0
-  rows.innerHTML = cart.rows.map(cartRow).join('')
-  document.querySelector('#totals').innerHTML = `
-    <p>Subtotal <span>${money(cart.subtotal)}</span></p>
-    <p>Tax (8%) <span>${money(cart.tax)}</span></p>
-    ${cart.discount ? `<p class="success">SAVE10 (−10%) <span>−${money(cart.discount)}</span></p>` : ''}
-    <h2>Total <span>${money(cart.total)}</span></h2>`
-  if (cart.discount) {
-    code.value = 'SAVE10'
-    code.disabled = true
-    submit.disabled = true
-    submit.textContent = 'Applied'
-    message.className = 'success'
-    message.textContent = '10% discount applied'
+}
+
+function updateForm() {
+  const applied = savedPromo()
+  if (applied) code.value = applied
+  code.disabled = pending || Boolean(applied)
+  submit.textContent = applied ? 'Remove' : 'Apply'
+  submit.disabled = pending || !code.value.trim()
+}
+
+async function refresh(candidate = savedPromo()) {
+  controller?.abort()
+  controller = new AbortController()
+  const { signal } = controller
+  const items = cartItems()
+  notice.hidden = true
+  notice.replaceChildren()
+  message.textContent = ''
+  message.className = ''
+  code.removeAttribute('aria-invalid')
+  empty.hidden = items.length > 0
+  cart.hidden = items.length === 0
+  checkout.disabled = true
+  if (!items.length) {
+    rows.replaceChildren()
+    totals.replaceChildren()
+    return
+  }
+  pending = true
+  updateForm()
+  drawRows()
+  totals.setAttribute('aria-busy', 'true')
+  totals.textContent = 'Updating total…'
+  let rejected = false
+  try {
+    let quote
+    try {
+      quote = await quoteCart(items, candidate, signal)
+    } catch (error) {
+      if (signal.aborted || error.details?.code !== 'INVALID_PROMO') throw error
+      rejected = true
+      rememberPromo('')
+      quote = await quoteCart(items, '', signal)
+    }
+    if (signal.aborted) return
+    lines.clear()
+    for (const item of quote.items) lines.set(item.sku, item)
+    rememberPromo(quote.promoCode)
+    showTotals(quote)
+    if (rejected) {
+      message.textContent = 'Неверный промокод'
+      message.setAttribute('lang', 'ru')
+      code.setAttribute('aria-invalid', 'true')
+    } else if (quote.promoCode) {
+      message.removeAttribute('lang')
+      message.textContent = '10% discount applied'
+      message.className = 'success'
+    } else if (!candidate) {
+      code.value = ''
+    }
+  } catch (error) {
+    if (signal.aborted) return
+    totals.textContent = 'Total unavailable'
+    notice.hidden = false
+    if (error.details?.code === 'UNAVAILABLE_ITEMS') {
+      showIssues(error.details.issues)
+    } else if (error.details?.code === 'INVALID_CART') {
+      notice.textContent = 'Check your quantities and keep up to 100 different items in the cart.'
+    } else {
+      retry(notice, () => refresh(candidate), 'Could not update the total. Your items are saved.')
+    }
+  } finally {
+    if (!signal.aborted) {
+      pending = false
+      totals.removeAttribute('aria-busy')
+      updateForm()
+      drawRows()
+    }
   }
 }
 
 rows.onclick = (event) => {
-  const button = event.target.closest('button')
+  const button = event.target.closest('button[data-change]')
   if (!button) return
-  const id = idFor(skuFor(button.closest('article').dataset.id))
-  const row = getCart(products).rows.find((row) => row.product.id === id)
+  const sku = button.closest('article').dataset.sku
+  const item = cartItems().find((item) => item.sku === sku)
+  if (!item) return
   const delta = Number(button.dataset.change)
-  changeQuantity(id, delta ? row.quantity + delta : 0)
-  render()
-  const next = rows.querySelector(`[data-id="${CSS.escape(String(id))}"] [data-change="${delta}"]`)
-  if (next && !next.disabled) next.focus({ preventScroll: true })
+  changeQuantity(idFor(sku), delta ? item.quantity + delta : 0)
+  refresh()
 }
 
 code.oninput = () => {
-  submit.disabled = !code.value.trim()
+  updateForm()
   message.textContent = ''
   code.removeAttribute('aria-invalid')
 }
-
 form.onsubmit = (event) => {
   event.preventDefault()
-  if (!code.value.trim()) return
-  if (applyPromo(code.value)) {
-    render()
-  } else {
-    message.textContent = 'Неверный промокод'
-    code.setAttribute('aria-invalid', 'true')
-  }
+  if (!pending && code.value.trim()) refresh(savedPromo() ? '' : code.value.trim())
 }
 
-async function loadCart() {
-  notice.textContent = 'Loading cart…'
-  try {
-    products = await byIds(cartIds())
-    render()
-  } catch {
-    retry(notice, loadCart, 'Cart unavailable. Your items are saved.')
-  }
-}
-loadCart()
+refresh()
