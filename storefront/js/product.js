@@ -1,12 +1,11 @@
-import { products } from './products.js'
+import { api, byIds, listing, productFrom, retry, escapeHtml as html, skuFor } from './api.js'
 import { addProduct } from './store.js'
 import { icon } from './icons.js'
 import { buttonLabel, money, rating } from './layout.js'
 
-const id = Number(new URLSearchParams(location.search).get('id'))
-const product = products.find((item) => item.id === id)
-
-function createGallery(images) {
+const params = new URLSearchParams(location.search)
+function createGallery(product) {
+  const { images } = product
   const slides = document.querySelector('#slides')
   const thumbs = document.querySelector('#thumbs')
   let current = 0
@@ -33,6 +32,7 @@ function createGallery(images) {
   })
   const prev = document.querySelector('#prev')
   const next = document.querySelector('#next')
+  prev.hidden = next.hidden = images.length < 2
   prev.innerHTML = icon('left')
   next.innerHTML = icon('right')
   prev.onclick = () => show(current - 1)
@@ -48,7 +48,7 @@ function createGallery(images) {
   show(0)
 }
 
-function setupPurchase() {
+function setupPurchase({ id, stock }) {
   const input = document.querySelector('#quantity')
   const add = document.querySelector('#add')
   function setAmount(value) {
@@ -57,6 +57,12 @@ function setupPurchase() {
   input.onchange = () => setAmount(input.valueAsNumber)
   document.querySelector('#decrease').onclick = () => setAmount(input.valueAsNumber - 1)
   document.querySelector('#increase').onclick = () => setAmount(input.valueAsNumber + 1)
+  if (!stock) {
+    for (const element of [input, add, ...document.querySelectorAll('.quantity button, #buy')])
+      element.disabled = true
+    add.textContent = 'Out of stock'
+    return
+  }
   add.innerHTML = buttonLabel(id)
   add.onclick = () => {
     addProduct(id, input.valueAsNumber)
@@ -68,7 +74,7 @@ function setupPurchase() {
   }
 }
 
-function showProduct() {
+function showProduct(product) {
   document.title = product.name + ' — BuildMart'
   document.querySelector('#name').textContent = product.name
   document.querySelector('h1').textContent = product.name
@@ -83,7 +89,7 @@ function showProduct() {
   const expand = document.querySelector('#expand')
   const specs = document.querySelector('#specifications')
   specs.querySelector('dl').innerHTML = Object.entries(product.specs)
-    .map(([key, value]) => `<dt>${key}</dt><dd>${value}</dd>`)
+    .map(([key, value]) => `<dt>${html(key)}</dt><dd>${html(value)}</dd>`)
     .join('')
   expand.insertAdjacentHTML('beforeend', icon('down'))
   expand.onclick = () => {
@@ -91,20 +97,58 @@ function showProduct() {
     expand.setAttribute('aria-expanded', !specs.inert)
   }
 
-  const related = products.filter((item) => item.id !== id)
-  related.sort((a, b) => Number(b.category === product.category) - Number(a.category === product.category))
-  document.querySelector('.related .grid').innerHTML = related
-    .slice(0, 3)
-    .map(
-      (item) =>
-        `<a href="product.html?id=${item.id}"><img src="${item.images[0]}" alt="">${item.name}<b>${money(item.price)}</b></a>`,
-    )
-    .join('')
-  createGallery(product.images)
-  setupPurchase()
+  createGallery(product)
+  setupPurchase(product)
+  loadRelated(product)
 }
 
-if (product) showProduct()
-else
-  document.querySelector('main').innerHTML =
-    '<h1>Product not found</h1><a href="catalog.html">Вернуться в каталог</a>'
+async function loadRelated(product) {
+  const grid = document.querySelector('.related .grid')
+  grid.textContent = 'Loading…'
+  try {
+    const { products } = await listing({ pageSize: 3, 'filters[sku][$ne]': product.sku }, { featured: true })
+    if (!products.length) grid.parentElement.hidden = true
+    grid.innerHTML = products
+      .map(
+        (item) =>
+          `<a href="product.html?id=${encodeURIComponent(item.id)}"><img src="${html(item.images[0])}" alt="">${html(item.name)}<b>${money(item.price)}</b></a>`,
+      )
+      .join('')
+  } catch {
+    retry(grid, () => loadRelated(product), 'Recommendations unavailable.')
+  }
+}
+
+const main = document.querySelector('main')
+const notice = document.createElement('p')
+notice.className = 'notice'
+notice.setAttribute('role', 'status')
+main.before(notice)
+main.hidden = true
+async function loadProduct() {
+  notice.textContent = 'Loading product…'
+  const documentId = params.get('documentId')
+  const id = params.get('id')
+  try {
+    let product
+    if (documentId) {
+      const { data } = await api('products/' + encodeURIComponent(documentId) + '?populate=*')
+      if (data) product = productFrom(data)
+    } else if (skuFor(id)) {
+      ;[product] = await byIds([id])
+    }
+    if (!product) return notFound()
+    showProduct(product)
+    main.hidden = false
+    notice.remove()
+  } catch (error) {
+    if (error.status === 404) return notFound()
+    retry(notice, loadProduct, 'Could not load this product.')
+  }
+}
+function notFound() {
+  notice.remove()
+  main.innerHTML = '<h1>Product not found</h1><a href="catalog.html">Return to catalog</a>'
+  main.hidden = false
+}
+loadProduct()
