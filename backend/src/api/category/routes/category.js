@@ -1,3 +1,3 @@
-const { factories } = require('@strapi/strapi')
+const catalogRouter = require('../../../catalog-router')
 
-module.exports = factories.createCoreRouter('api::category.category')
+module.exports = catalogRouter('api::category.category')
