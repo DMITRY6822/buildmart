@@ -1,40 +1,28 @@
 const { createHash } = require('node:crypto')
 const { errors } = require('@strapi/utils')
+const { orderUID, receiptFields } = require('../order-access')
 
-const orderUID = 'api::order.order'
 const productUID = 'api::product.product'
 
 class StockChanged extends Error {}
 
 function receipt(order) {
-  const {
-    documentId,
-    createdAt,
-    orderStatus,
-    address,
-    items,
-    promoCode,
-    subtotalCents,
-    taxCents,
-    discountCents,
-    totalCents,
-  } = order
-  return {
-    documentId,
-    createdAt,
-    orderStatus,
-    address,
-    items,
-    promoCode,
-    subtotalCents,
-    taxCents,
-    discountCents,
-    totalCents,
-  }
+  const { documentId, createdAt } = order
+  const result = { documentId, createdAt }
+  for (const field of receiptFields) result[field] = order[field]
+  return result
 }
 
 function conflict(code, message, details = {}) {
   return { message, conflict: { code, ...details } }
+}
+
+function pageNumber(value, fallback, max) {
+  if (value === undefined) return fallback
+  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value) || Number(value) > max) {
+    throw new errors.ValidationError('Проверьте номер и размер страницы')
+  }
+  return Number(value)
 }
 
 async function reserve(products, line) {
@@ -61,6 +49,33 @@ async function reserve(products, line) {
 }
 
 module.exports = ({ strapi }) => ({
+  async history(buyer, { page, pageSize }) {
+    const current = pageNumber(page, 1, 1000000)
+    const limit = pageNumber(pageSize, 25, 100)
+    const orders = strapi.documents(orderUID)
+    const filters = { owner: { id: buyer.id } }
+    const [rows, total] = await Promise.all([
+      orders.findMany({
+        filters,
+        sort: ['createdAt:desc', 'id:desc'],
+        start: (current - 1) * limit,
+        limit,
+      }),
+      orders.count({ filters }),
+    ])
+    return {
+      data: rows.map(receipt),
+      meta: { pagination: { page: current, pageSize: limit, pageCount: Math.ceil(total / limit), total } },
+    }
+  },
+
+  async detail(buyer, documentId) {
+    const order = await strapi.documents(orderUID).findFirst({
+      filters: { documentId, owner: { id: buyer.id } },
+    })
+    return order && receipt(order)
+  },
+
   async place(buyer, body, key) {
     if (!/^[a-zA-Z0-9._:-]{1,128}$/.test(key)) {
       throw new errors.ValidationError('Укажите Idempotency-Key')

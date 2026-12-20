@@ -18,12 +18,14 @@
     },
     "requestKey": {
       "type": "string",
+      "visible": false,
       "required": true,
       "unique": true,
       "private": true
     },
     "requestHash": {
       "type": "string",
+      "visible": false,
       "required": true,
       "private": true
     },
