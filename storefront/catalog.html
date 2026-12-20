@@ -48,11 +48,20 @@
           </div>
           <div class="prices"><output for="min">$0</output><output for="max">$400</output></div>
         </fieldset>
+        <div class="extra-filters">
+          <label>Tag <select id="tag"><option value="">All tags</option></select></label>
+          <label><input id="featured" type="checkbox"> Featured only</label>
+        </div>
         <button type="button" class="accent">Clear All Filters</button>
       </form>
     </div>
     <button id="category" class="outline" hidden></button>
     <div class="grid" id="products"></div>
+    <div id="pages" hidden>
+      <button class="outline" id="previous">Previous</button>
+      <span aria-live="polite"></span>
+      <button class="outline" id="next">Next</button>
+    </div>
   </main>
   <footer></footer>
 </body>

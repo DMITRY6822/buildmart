@@ -1,4 +1,5 @@
-import { getCart, changeQuantity, applyPromo } from './store.js'
+import { byIds, skuFor, idFor, escapeHtml as html, retry } from './api.js'
+import { cartIds, getCart, changeQuantity, applyPromo } from './store.js'
 import { money } from './layout.js'
 import { icon } from './icons.js'
 
@@ -14,25 +15,46 @@ document.querySelector('.shipping p').insertAdjacentHTML('afterbegin', icon('cal
 document.querySelector('.shipping p:last-child').insertAdjacentHTML('afterbegin', icon('pin'))
 
 function cartRow({ product, quantity, total }) {
-  const link = 'product.html?id=' + product.id
-  return `<article class="row" data-id="${product.id}">
+  const link = 'product.html?id=' + encodeURIComponent(product.id)
+  return `<article class="row" data-id="${html(product.id)}">
     <a class="item" href="${link}">
-      <img src="${product.images[0]}" alt="">
-      <div><b>${product.name}</b><small>${product.category}</small></div>
+      <img src="${html(product.images[0])}" alt="">
+      <div><b>${html(product.name)}</b><small>${html(product.category)}</small></div>
     </a>
     <div class="unit"><small>Price: </small><b>${money(product.price)}</b></div>
     <div class="stepper">
-      <button data-change="-1" aria-label="Decrease ${product.name}" ${quantity === 1 ? 'disabled' : ''}>−</button>
+      <button data-change="-1" aria-label="Decrease ${html(product.name)}" ${quantity === 1 ? 'disabled' : ''}>−</button>
       <b>${quantity}</b>
-      <button data-change="1" aria-label="Increase ${product.name}">+</button>
+      <button data-change="1" aria-label="Increase ${html(product.name)}">+</button>
     </div>
     <div class="line-total"><small>Total:</small><b>${money(total)}</b></div>
-    <button class="remove" data-change="0" aria-label="Remove ${product.name}">${icon('trash')}<span>Remove</span></button>
+    <button class="remove" data-change="0" aria-label="Remove ${html(product.name)}">${icon('trash')}<span>Remove</span></button>
   </article>`
 }
 
+let products = []
+const notice = document.createElement('div')
+notice.className = 'notice'
+notice.setAttribute('role', 'status')
+document.querySelector('main').prepend(notice)
+
 function render() {
-  const cart = getCart()
+  const unavailable = cartIds().filter((id) => !products.some((product) => product.id === id))
+  notice.hidden = !unavailable.length
+  notice.replaceChildren()
+  for (const id of unavailable) {
+    const line = document.createElement('p')
+    const remove = document.createElement('button')
+    remove.className = 'outline'
+    remove.textContent = 'Remove'
+    remove.onclick = () => {
+      changeQuantity(id, 0)
+      render()
+    }
+    line.append(skuFor(id) + ' is no longer available. ', remove)
+    notice.append(line)
+  }
+  const cart = getCart(products)
   document.querySelector('#empty').hidden = cart.count > 0
   document.querySelector('#cart').hidden = cart.count === 0
   rows.innerHTML = cart.rows.map(cartRow).join('')
@@ -54,12 +76,12 @@ function render() {
 rows.onclick = (event) => {
   const button = event.target.closest('button')
   if (!button) return
-  const id = Number(button.closest('article').dataset.id)
-  const row = getCart().rows.find((row) => row.product.id === id)
+  const id = idFor(skuFor(button.closest('article').dataset.id))
+  const row = getCart(products).rows.find((row) => row.product.id === id)
   const delta = Number(button.dataset.change)
   changeQuantity(id, delta ? row.quantity + delta : 0)
   render()
-  const next = rows.querySelector(`[data-id="${id}"] [data-change="${delta}"]`)
+  const next = rows.querySelector(`[data-id="${CSS.escape(String(id))}"] [data-change="${delta}"]`)
   if (next && !next.disabled) next.focus({ preventScroll: true })
 }
 
@@ -80,4 +102,13 @@ form.onsubmit = (event) => {
   }
 }
 
-render()
+async function loadCart() {
+  notice.textContent = 'Loading cart…'
+  try {
+    products = await byIds(cartIds())
+    render()
+  } catch {
+    retry(notice, loadCart, 'Cart unavailable. Your items are saved.')
+  }
+}
+loadCart()

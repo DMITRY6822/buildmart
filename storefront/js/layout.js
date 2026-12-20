@@ -1,4 +1,5 @@
-import { products } from './products.js'
+import { labels, retry } from './api.js'
+import { setupAccount } from './account.js'
 import { updateBadge, inCart } from './store.js'
 import { icon } from './icons.js'
 
@@ -16,7 +17,6 @@ export function buttonLabel(id) {
   return inCart(id) ? icon('check') + ' In Cart' : icon('cart') + ' Add to Cart'
 }
 
-const categories = [...new Set(products.map((product) => product.category))]
 document.querySelector('header').innerHTML = `
   <div class="container header-row">
     <a class="brand" href="catalog.html" aria-label="BuildMart">
@@ -26,7 +26,7 @@ document.querySelector('header').innerHTML = `
       <a href="catalog.html">Products</a>
       <details id="categories">
         <summary>Categories</summary>
-        <div>${categories.map((name) => `<a href="catalog.html?category=${encodeURIComponent(name)}">${name}</a>`).join('')}</div>
+        <div>Loading…</div>
       </details>
       <button data-info="Deals">Deals</button>
       <a href="#about">About</a>
@@ -36,6 +36,7 @@ document.querySelector('header').innerHTML = `
       <input type="search" aria-label="Search products" name="q" placeholder="Search products...">
     </form>
     <div class="actions">
+      <button id="account" aria-label="Sign in"></button>
       <button id="search-toggle" aria-label="Search" aria-expanded="false">${icon('search')}</button>
       <a class="cart-link" href="cart.html">${icon('cart')}<span id="badge" aria-live="polite" hidden></span></a>
       <button id="menu-toggle" aria-label="Menu" aria-expanded="false">${icon('menu')}</button>
@@ -104,13 +105,13 @@ const info = {
   FAQs: 'To change quantities, use the + and − controls in your cart. Enter a promo code below your items and select Apply.',
   'Shipping & Tracking': 'Estimated delivery takes 3–5 business days. Tracking is unavailable in this demo.',
   'Privacy Policy':
-    'Your cart and promo code are saved in this browser. The demo does not send order or email details to a server.',
+    'Your cart and promo code are saved in this browser. Account details are sent to the store server when you sign in or register.',
   Newsletter: 'Subscriptions are unavailable in this demo. Your email has not been saved.',
   Checkout: 'Checkout is unavailable in this demo. Your cart is saved and no order has been placed.',
 }
 
 function showInfo(title) {
-  const dialog = document.querySelector('dialog')
+  const dialog = document.querySelector('footer dialog')
   dialog.querySelector('h2').textContent = title
   dialog.querySelector('p').textContent = info[title]
   dialog.showModal()
@@ -121,6 +122,26 @@ const menuToggle = document.querySelector('#menu-toggle')
 const search = document.querySelector('.search')
 const searchToggle = document.querySelector('#search-toggle')
 const categoryMenu = document.querySelector('#categories')
+setupAccount()
+async function loadCategories() {
+  const menu = categoryMenu.querySelector('div')
+  menu.textContent = 'Loading…'
+  try {
+    const categories = await labels('categories')
+    menu.replaceChildren(
+      ...categories.map(({ name }) => {
+        const link = document.createElement('a')
+        link.textContent = name
+        link.href = 'catalog.html?category=' + encodeURIComponent(name)
+        return link
+      }),
+    )
+    if (!categories.length) menu.textContent = 'No categories'
+  } catch {
+    retry(menu, loadCategories, 'Categories unavailable.')
+  }
+}
+loadCategories()
 
 function closeMenus() {
   categoryMenu.open = false
