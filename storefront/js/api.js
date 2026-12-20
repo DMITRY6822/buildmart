@@ -15,6 +15,8 @@ export async function api(route, { body, token, signal } = {}) {
   if (!response.ok) {
     const error = new Error('Request failed')
     error.status = response.status
+    const payload = await response.json().catch(() => null)
+    error.details = payload?.error?.details
     throw error
   }
   return response.json()
