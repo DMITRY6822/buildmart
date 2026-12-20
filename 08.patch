@@ -1,0 +1,1054 @@
+diff --git a/README.md b/README.md
+index 9e5af0c..93e9b42 100644
+--- a/README.md
++++ b/README.md
+@@ -1,6 +1,6 @@
+ # BuildMart
+ 
+-Учебный интернет-магазин строительных материалов. Витрина написана на HTML, CSS и JavaScript без сборки. В `backend/` находится Strapi 5 с локальной базой SQLite. Пока витрина использует встроенный каталог и работает независимо от сервера.
++Учебный интернет-магазин строительных материалов. Витрина написана на HTML, CSS и JavaScript без сборки. В `backend/` находится Strapi 5 с локальной базой SQLite. Витрина получает товары из [API каталога](docs/catalog-api.md). Для работы магазина запустите оба сервера.
+ 
+ ## Витрина
+ 
+@@ -16,7 +16,7 @@ npm start
+ python -m http.server 8127 --bind 127.0.0.1 --directory storefront
+ ```
+ 
+-Откройте [каталог](http://127.0.0.1:8127/catalog.html). Для остановки нажмите Ctrl+C. При использовании Live Server в VS Code откройте папку `storefront/` как корень сайта.
++Откройте [каталог](http://127.0.0.1:8127/catalog.html). Для остановки нажмите Ctrl+C. Для входа в аккаунт используйте адрес 127.0.0.1 и на витрине, и на сервере Strapi. Если меняете адрес витрины, обновите STOREFRONT_ORIGIN. Адрес API задан в `storefront/js/api.js`.
+ 
+ ## Сервер магазина
+ 
+@@ -26,11 +26,18 @@ python -m http.server 8127 --bind 127.0.0.1 --directory storefront
+ cd backend
+ npm ci
+ npm run setup
++npm run seed
+ npm run develop
+ ```
+ 
+ Откройте [админку Strapi](http://127.0.0.1:1337/admin). При первом запуске на пустой базе создайте локальную учётную запись администратора. Для следующих запусков достаточно выполнить `npm run develop` из `backend/`. Остановить сервер можно через Ctrl+C.
+ 
++### Вход на витрине
++
++При первом импорте `npm run seed` выводит пароли для demo-buyer@example.test и demo-editor@example.test. Сохраните их локально. Повторный запуск оставляет существующие записи и пароли без изменений. Откройте Sign in на витрине и войдите под демоаккаунтом или выберите Create an account. Для выхода откройте My account и нажмите Sign out.
++
++Старые ссылки вида `product.html?id=5` работают через артикул BM-005. Для других товаров можно использовать `product.html?documentId=...` со значением из API. Корзина запрашивает товары по артикулам отдельно от текущей страницы каталога. При сетевой ошибке нажмите Try again после запуска сервера.
++
+ ### Настройки
+ 
+ Команда `npm run setup` создаёт `backend/.env` по [шаблону](backend/.env.example). Для каждого компьютера генерируются отдельные ключи. Если файл уже есть, команда оставляет его без изменений.
+@@ -61,7 +68,8 @@ npm run develop
+ | `catalog.html`, `js/catalog.js` | Список товаров, поиск, сортировка и фильтры |
+ | `product.html`, `js/product.js` | Выбор товара по параметру `id` в адресе, галерея, количество и характеристики |
+ | `cart.html`, `js/cart.js` | Список покупок, промокод и итог заказа |
+-| `js/products.js` | Данные о шести товарах и пути к изображениям |
++| `js/products.js` | Исходные данные для импорта в Strapi |
++| `js/api.js`, `js/account.js` | Запросы к серверу, сопоставление артикулов и управление сессией |
+ | `js/shop.js` | Функции отбора товаров и расчёта стоимости |
+ | `js/store.js` | Изменение корзины, сохранение в localStorage и обновление счётчика |
+ | `js/layout.js`, `js/icons.js` | Общие элементы страниц, форматирование цен и иконки |
+@@ -93,6 +101,6 @@ npm run format:check
+ 
+ ## Границы прототипа
+ 
+-Оформление заказа и подписка показывают информационное окно. Данные на сервер не отправляются. При подключении бэкенда каталог можно получать из API вместо массива в `js/products.js`. Серверу следует проверять цены и скидку по идентификаторам товаров и количеству.
++Оформление заказа и подписка показывают информационное окно. Корзина использует цены из API, а налог и скидку пока рассчитывает браузер. Заказы на сервер не отправляются.
+ 
+ [Макет Figma](https://www.figma.com/design/R5Mf1DmeVrcBBDUFQw02NY/Practice-2026?node-id=2-2&p=f). Основные фотографии взяты из исходного репозитория. Дополнительные изображения иллюстрируют материалы и их применение. Шрифт Inter распространяется по [лицензии OFL](storefront/fonts/LICENSE).
+diff --git a/storefront/catalog.html b/storefront/catalog.html
+index d7d1d72..9541d25 100644
+--- a/storefront/catalog.html
++++ b/storefront/catalog.html
+@@ -48,11 +48,20 @@
+           </div>
+           <div class="prices"><output for="min">$0</output><output for="max">$400</output></div>
+         </fieldset>
++        <div class="extra-filters">
++          <label>Tag <select id="tag"><option value="">All tags</option></select></label>
++          <label><input id="featured" type="checkbox"> Featured only</label>
++        </div>
+         <button type="button" class="accent">Clear All Filters</button>
+       </form>
+     </div>
+     <button id="category" class="outline" hidden></button>
+     <div class="grid" id="products"></div>
++    <div id="pages" hidden>
++      <button class="outline" id="previous">Previous</button>
++      <span aria-live="polite"></span>
++      <button class="outline" id="next">Next</button>
++    </div>
+   </main>
+   <footer></footer>
+ </body>
+diff --git a/storefront/css/catalog.css b/storefront/css/catalog.css
+index 37056c5..25dca2e 100644
+--- a/storefront/css/catalog.css
++++ b/storefront/css/catalog.css
+@@ -8,7 +8,12 @@
+ select { width: 192px; }
+ #filters { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .3s, opacity .25s, margin .3s; margin-top: 24px; }
+ #filters.collapsed { grid-template-rows: 0fr; margin-top: 0; opacity: 0; }
+-#filters form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 32px; min-height: 0; overflow: hidden; color: black; }
++#filters form { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 24px; min-height: 0; overflow: hidden; color: black; }
++.extra-filters { display: grid; gap: 8px; font-size: 14px; }
++.extra-filters label { display: flex; align-items: center; gap: 8px; }
++.extra-filters input { accent-color: var(--orange); margin: 0; }
++.extra-filters select { width: 154px; }
++#pages { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 28px; font-size: 14px; }
+ #filters.collapsed form { padding-block: 0; border-width: 0; }
+ #filters .panel { transition: padding .3s; }
+ fieldset { min-width: 0; border: 0; padding: 0; }
+@@ -31,7 +36,7 @@ legend { padding: 0; margin-bottom: 12px; }
+ .card strong { font-size: 24px; line-height: 32px; }
+ .card p { font-size: 14px; line-height: 20px; color: var(--muted); margin: 4px 0 16px; }
+ .card button { width: 100%; }
+-@media (max-width: 900px) {
++@media (max-width: 1080px) {
+   #filters form { grid-template-columns: 1fr 1fr; gap: 16px; }
+   .accent { justify-self: start; }
+ }
+diff --git a/storefront/css/style.css b/storefront/css/style.css
+index 1460210..222e642 100644
+--- a/storefront/css/style.css
++++ b/storefront/css/style.css
+@@ -115,6 +115,24 @@ footer p { max-width: 300px; }
+ dialog { border: none; border-radius: 12px; padding: 28px; color: var(--dark); width: min(400px,90%); font-size: 16px; line-height: 24px; }
+ dialog p { margin-block: 16px 24px; }
+ dialog::backdrop { background: #10182870; }
++#account { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 14px; font-weight: 500; }
++#account:hover, #account-dialog .mode:hover { color: var(--orange); }
++#account-dialog h2 { overflow-wrap: anywhere; padding-right: 28px; }
++#account-dialog .dismiss { position: absolute; top: 16px; right: 16px; font-size: 24px; padding: 8px; }
++#account-dialog form, #account-dialog label { display: grid; gap: 12px; }
++#account-dialog form { margin-top: 20px; font-size: 14px; }
++#account-dialog label { gap: 4px; font-weight: 500; }
++#account-dialog p { margin: 0; color: #b91c1c; }
++#account-dialog p:empty { display: none; }
++#account-dialog .mode { font-weight: 500; }
++.notice { grid-column: 1 / -1; color: var(--text); padding-block: 24px; text-align: center; }
++.notice .outline { margin-left: 8px; }
++@media (max-width: 1040px) {
++  #account span { display: none; }
++}
++@media (max-width: 390px) {
++  .actions { gap: 4px; }
++}
+ 
+ @media (max-width: 1000px) {
+   nav { gap: 16px; }
+diff --git a/storefront/js/account.js b/storefront/js/account.js
+new file mode 100644
+index 0000000..bfb9831
+--- /dev/null
++++ b/storefront/js/account.js
+@@ -0,0 +1,152 @@
++import { api } from './api.js'
++import { icon } from './icons.js'
++
++export function setupAccount() {
++  const trigger = document.querySelector('#account')
++  const dialog = document.createElement('dialog')
++  dialog.id = 'account-dialog'
++  dialog.setAttribute('aria-labelledby', 'account-title')
++  dialog.innerHTML = `
++    <button class="dismiss" aria-label="Close">×</button>
++    <h2 id="account-title"></h2>
++    <form>
++      <label>Username<input name="username" autocomplete="username" minlength="3" required></label>
++      <label>Email<input name="email" type="email" autocomplete="email" required></label>
++      <label>Password<input name="password" type="password" minlength="6" required></label>
++      <p role="alert"></p>
++      <button class="primary"></button>
++      <button class="mode" type="button"></button>
++    </form>`
++  document.body.append(dialog)
++  const form = dialog.querySelector('form')
++  const submit = form.querySelector('.primary')
++  const mode = form.querySelector('.mode')
++  const message = form.querySelector('p')
++  const title = dialog.querySelector('h2')
++  let registering = false
++  let session
++  let pending = false
++
++  function remember(active) {
++    try {
++      if (active) sessionStorage.setItem('buildmart_signed_in', '1')
++      else sessionStorage.removeItem('buildmart_signed_in')
++    } catch {
++      document.querySelector('#storage-warning').hidden = false
++    }
++  }
++  function display() {
++    const signedIn = Boolean(session)
++    const label = signedIn ? 'My account' : 'Sign in'
++    trigger.innerHTML = icon('user') + '<span>' + label + '</span>'
++    trigger.setAttribute('aria-label', label)
++    trigger.disabled = pending
++    submit.disabled = pending
++    mode.disabled = pending
++    const action = registering ? 'Create account' : 'Sign in'
++    title.textContent = signedIn ? session.user.username : action
++    submit.textContent = pending ? 'Please wait…' : signedIn ? 'Sign out' : action
++    mode.hidden = signedIn
++    mode.textContent = registering ? 'Already registered? Sign in' : 'Create an account'
++    for (const input of form.querySelectorAll('input')) {
++      input.disabled = signedIn || (input.name === 'username' && !registering)
++      input.parentElement.hidden = input.disabled
++    }
++    form.elements.password.autocomplete = registering ? 'new-password' : 'current-password'
++  }
++  async function refresh(refreshToken) {
++    const { jwt } = await api('auth/refresh', { body: { refreshToken } })
++    const user = await api('users/me', { token: jwt })
++    return { jwt, user }
++  }
++  trigger.onclick = () => {
++    registering = false
++    form.reset()
++    display()
++    dialog.showModal()
++  }
++  dialog.querySelector('.dismiss').onclick = () => dialog.close()
++  dialog.onclose = () => {
++    form.reset()
++    message.textContent = ''
++  }
++  mode.onclick = () => {
++    registering = !registering
++    message.textContent = ''
++    display()
++  }
++  form.onsubmit = async (event) => {
++    event.preventDefault()
++    if (pending) return
++    const { email, username, password } = Object.fromEntries(new FormData(form))
++    pending = true
++    message.textContent = ''
++    display()
++    try {
++      if (session) {
++        try {
++          await api('auth/logout', { token: session.jwt, body: {} })
++        } catch (error) {
++          if (error.status !== 401) throw error
++          try {
++            const fresh = await refresh()
++            await api('auth/logout', { token: fresh.jwt, body: {} })
++          } catch (expired) {
++            if (![400, 401, 403].includes(expired.status)) throw expired
++          }
++        }
++        session = null
++      } else {
++        const result = registering
++          ? await api('auth/local/register', { body: { email, username, password } })
++          : await api('auth/local', { body: { identifier: email, password } })
++        if (!result.jwt) {
++          message.textContent = 'Confirm your email before signing in.'
++          return
++        }
++        // Registration returns a refresh token in JSON. Exchange it once for the HttpOnly cookie.
++        if (result.refreshToken) {
++          const fresh = await refresh(result.refreshToken)
++          session =
++            fresh.user.id === result.user.id
++              ? fresh
++              : await api('auth/local', { body: { identifier: email, password } })
++        } else {
++          session = result
++        }
++      }
++      remember(Boolean(session))
++      dialog.close()
++    } catch (error) {
++      message.textContent =
++        error.status === 400
++          ? registering
++            ? 'Check the details or try another email.'
++            : 'Check your email and password.'
++          : 'Could not reach your account. Please try again.'
++    } finally {
++      pending = false
++      display()
++    }
++  }
++
++  async function restore() {
++    pending = true
++    display()
++    try {
++      session = await refresh()
++    } catch (error) {
++      if ([400, 401, 403].includes(error.status)) remember(false)
++      else message.textContent = 'Session unavailable. Please sign in again.'
++    } finally {
++      pending = false
++      display()
++    }
++  }
++  display()
++  try {
++    if (sessionStorage.getItem('buildmart_signed_in')) restore()
++  } catch {
++    remember(false)
++  }
++}
+diff --git a/storefront/js/api.js b/storefront/js/api.js
+new file mode 100644
+index 0000000..14836a8
+--- /dev/null
++++ b/storefront/js/api.js
+@@ -0,0 +1,97 @@
++export const origin = 'http://127.0.0.1:1337'
++
++export async function api(route, { body, token, signal } = {}) {
++  const headers = {}
++  if (token) headers.Authorization = 'Bearer ' + token
++  if (body) headers['Content-Type'] = 'application/json'
++  const timeout = AbortSignal.timeout(12000)
++  const response = await fetch(origin + '/api/' + route, {
++    method: body ? 'POST' : 'GET',
++    headers,
++    body: JSON.stringify(body),
++    credentials: body || token ? 'include' : 'omit',
++    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
++  })
++  if (!response.ok) {
++    const error = new Error('Request failed')
++    error.status = response.status
++    throw error
++  }
++  return response.json()
++}
++
++// Keep legacy numeric IDs for the original catalog. Other SKUs use their own namespace.
++export function idFor(sku) {
++  const n = Number(sku.slice(3))
++  return Number.isSafeInteger(n) && n > 0 && sku === skuFor(n) ? n : 'sku:' + sku
++}
++
++export function skuFor(id) {
++  if (typeof id === 'string' && id.startsWith('sku:')) return id.slice(4)
++  if (!/^[1-9]\d*$/.test(String(id)) || !Number.isSafeInteger(Number(id))) return ''
++  return 'BM-' + String(id).padStart(3, '0')
++}
++
++export function productFrom(row) {
++  const images = (row.images || [])
++    .map((file) => new URL(file.url, origin))
++    .filter((url) => ['https:', 'http:'].includes(url.protocol))
++    .map((url) => url.href)
++  return {
++    id: idFor(row.sku),
++    sku: row.sku,
++    documentId: row.documentId,
++    name: row.name,
++    category: row.category?.name || '',
++    price: row.priceCents / 100,
++    rating: row.rating ?? 0,
++    stock: row.stock,
++    specs: row.specs || {},
++    description: row.description || '',
++    images: images.length ? images : ['images/logo.svg'],
++  }
++}
++
++export async function listing(params, { featured = false, signal } = {}) {
++  const route = featured ? 'products/featured' : 'products'
++  const { data, meta } = await api(route + '?' + new URLSearchParams(params), { signal })
++  return { products: data.map(productFrom), ...meta.pagination }
++}
++
++export async function byIds(ids) {
++  const products = []
++  for (let i = 0; i < ids.length; i += 20) {
++    const params = { pageSize: 20 }
++    ids.slice(i, i + 20).forEach((id, index) => {
++      params['filters[sku][$in][' + index + ']'] = skuFor(id)
++    })
++    products.push(...(await listing(params)).products)
++  }
++  return products
++}
++
++export async function labels(type) {
++  const all = []
++  let page = 1
++  while (true) {
++    const { data, meta } = await api(
++      type + '?sort=name:asc&pagination[pageSize]=100&pagination[page]=' + page,
++    )
++    all.push(...data)
++    if (page >= meta.pagination.pageCount) return all
++    page++
++  }
++}
++
++export function escapeHtml(value) {
++  const replacements = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
++  return String(value).replace(/[&<>"']/g, (char) => replacements[char])
++}
++
++export function retry(container, action, message = 'Could not load products.') {
++  const button = document.createElement('button')
++  button.className = 'outline'
++  button.textContent = 'Try again'
++  button.onclick = action
++  container.replaceChildren(message + ' ', button)
++}
+diff --git a/storefront/js/cart.js b/storefront/js/cart.js
+index 4178422..1877123 100644
+--- a/storefront/js/cart.js
++++ b/storefront/js/cart.js
+@@ -1,4 +1,5 @@
+-import { getCart, changeQuantity, applyPromo } from './store.js'
++import { byIds, skuFor, idFor, escapeHtml as html, retry } from './api.js'
++import { cartIds, getCart, changeQuantity, applyPromo } from './store.js'
+ import { money } from './layout.js'
+ import { icon } from './icons.js'
+ 
+@@ -14,25 +15,46 @@ document.querySelector('.shipping p').insertAdjacentHTML('afterbegin', icon('cal
+ document.querySelector('.shipping p:last-child').insertAdjacentHTML('afterbegin', icon('pin'))
+ 
+ function cartRow({ product, quantity, total }) {
+-  const link = 'product.html?id=' + product.id
+-  return `<article class="row" data-id="${product.id}">
++  const link = 'product.html?id=' + encodeURIComponent(product.id)
++  return `<article class="row" data-id="${html(product.id)}">
+     <a class="item" href="${link}">
+-      <img src="${product.images[0]}" alt="">
+-      <div><b>${product.name}</b><small>${product.category}</small></div>
++      <img src="${html(product.images[0])}" alt="">
++      <div><b>${html(product.name)}</b><small>${html(product.category)}</small></div>
+     </a>
+     <div class="unit"><small>Price: </small><b>${money(product.price)}</b></div>
+     <div class="stepper">
+-      <button data-change="-1" aria-label="Decrease ${product.name}" ${quantity === 1 ? 'disabled' : ''}>−</button>
++      <button data-change="-1" aria-label="Decrease ${html(product.name)}" ${quantity === 1 ? 'disabled' : ''}>−</button>
+       <b>${quantity}</b>
+-      <button data-change="1" aria-label="Increase ${product.name}">+</button>
++      <button data-change="1" aria-label="Increase ${html(product.name)}">+</button>
+     </div>
+     <div class="line-total"><small>Total:</small><b>${money(total)}</b></div>
+-    <button class="remove" data-change="0" aria-label="Remove ${product.name}">${icon('trash')}<span>Remove</span></button>
++    <button class="remove" data-change="0" aria-label="Remove ${html(product.name)}">${icon('trash')}<span>Remove</span></button>
+   </article>`
+ }
+ 
++let products = []
++const notice = document.createElement('div')
++notice.className = 'notice'
++notice.setAttribute('role', 'status')
++document.querySelector('main').prepend(notice)
++
+ function render() {
+-  const cart = getCart()
++  const unavailable = cartIds().filter((id) => !products.some((product) => product.id === id))
++  notice.hidden = !unavailable.length
++  notice.replaceChildren()
++  for (const id of unavailable) {
++    const line = document.createElement('p')
++    const remove = document.createElement('button')
++    remove.className = 'outline'
++    remove.textContent = 'Remove'
++    remove.onclick = () => {
++      changeQuantity(id, 0)
++      render()
++    }
++    line.append(skuFor(id) + ' is no longer available. ', remove)
++    notice.append(line)
++  }
++  const cart = getCart(products)
+   document.querySelector('#empty').hidden = cart.count > 0
+   document.querySelector('#cart').hidden = cart.count === 0
+   rows.innerHTML = cart.rows.map(cartRow).join('')
+@@ -54,12 +76,12 @@ function render() {
+ rows.onclick = (event) => {
+   const button = event.target.closest('button')
+   if (!button) return
+-  const id = Number(button.closest('article').dataset.id)
+-  const row = getCart().rows.find((row) => row.product.id === id)
++  const id = idFor(skuFor(button.closest('article').dataset.id))
++  const row = getCart(products).rows.find((row) => row.product.id === id)
+   const delta = Number(button.dataset.change)
+   changeQuantity(id, delta ? row.quantity + delta : 0)
+   render()
+-  const next = rows.querySelector(`[data-id="${id}"] [data-change="${delta}"]`)
++  const next = rows.querySelector(`[data-id="${CSS.escape(String(id))}"] [data-change="${delta}"]`)
+   if (next && !next.disabled) next.focus({ preventScroll: true })
+ }
+ 
+@@ -80,4 +102,13 @@ form.onsubmit = (event) => {
+   }
+ }
+ 
+-render()
++async function loadCart() {
++  notice.textContent = 'Loading cart…'
++  try {
++    products = await byIds(cartIds())
++    render()
++  } catch {
++    retry(notice, loadCart, 'Cart unavailable. Your items are saved.')
++  }
++}
++loadCart()
+diff --git a/storefront/js/catalog.js b/storefront/js/catalog.js
+index 6273d22..9bdd9d5 100644
+--- a/storefront/js/catalog.js
++++ b/storefront/js/catalog.js
+@@ -1,6 +1,5 @@
+-import { products } from './products.js'
++import { listing, labels, escapeHtml as html, retry, skuFor, idFor } from './api.js'
+ import { addProduct } from './store.js'
+-import { selectProducts } from './shop.js'
+ import { icon } from './icons.js'
+ import { buttonLabel, money, rating } from './layout.js'
+ 
+@@ -17,40 +16,114 @@ let category = params.get('category')
+ search.value = params.get('q') || ''
+ 
+ function card(product) {
+-  const link = 'product.html?id=' + product.id
++  const link = 'product.html?id=' + encodeURIComponent(product.id)
+   return `<article class="panel card">
+-    <a class="photo" href="${link}"><img src="${product.images[0]}" alt="${product.name}"></a>
++    <a class="photo" href="${link}"><img src="${html(product.images[0])}" alt="${html(product.name)}"></a>
+     <div class="card-content">
+-      <h3><a href="${link}">${product.name}</a></h3>
++      <h3><a href="${link}">${html(product.name)}</a></h3>
+       ${rating(product.rating)}
+       <strong>${money(product.price)}</strong>
+-      <p>${product.category}</p>
+-      <button class="primary" data-id="${product.id}">${buttonLabel(product.id)}</button>
++      <p>${html(product.category)}</p>
++      <button class="primary" data-id="${html(product.id)}" ${product.stock ? '' : 'disabled'}>${product.stock ? buttonLabel(product.id) : 'Out of stock'}</button>
+     </div>
+   </article>`
+ }
+ 
+-function render() {
+-  const checked = form.querySelector('input:checked')
+-  const results = selectProducts(products, {
+-    min: min.value,
+-    max: max.value,
+-    rating: checked?.value,
+-    query: search.value,
+-    category,
+-    sort: sort.value,
+-  })
+-  document.querySelector('#count').textContent =
+-    'Showing ' + results.length + (results.length === 1 ? ' product' : ' products')
++const pages = document.querySelector('#pages')
++const tag = document.querySelector('#tag')
++const featured = document.querySelector('#featured')
++const count = document.querySelector('#count')
++const sortFields = {
++  'name-asc': 'name:asc',
++  'name-desc': 'name:desc',
++  'price-asc': 'priceCents:asc',
++  'price-desc': 'priceCents:desc',
++  rating: 'rating:desc',
++}
++let controller
++let timer
++
++async function loadTags() {
++  try {
++    const tags = await labels('tags')
++    for (const item of tags) tag.add(new Option(item.name, item.slug))
++  } catch {
++    tag.options[0].text = 'Retry loading tags'
++    tag.onfocus = () => {
++      tag.onfocus = null
++      tag.options[0].text = 'All tags'
++      loadTags()
++    }
++  }
++}
++
++async function render(page = 1) {
++  clearTimeout(timer)
++  controller?.abort()
++  controller = new AbortController()
++  const { signal } = controller
++  const checked = form.querySelector('.checks input:checked')
++  const query = { page, pageSize: 6 }
++  if (search.value.trim()) query.q = search.value.trim()
++  if (category) query.category = category
++  if (min.valueAsNumber) query.minPriceCents = min.valueAsNumber * 100
++  if (max.value !== max.max) query.maxPriceCents = max.valueAsNumber * 100
++  if (checked) query.minRating = checked.value
++  if (tag.value) query.tag = tag.value
++  if (sort.value) query.sort = sortFields[sort.value] + ',sku:asc'
++
+   categoryButton.hidden = !category
+-  categoryButton.textContent = category + ' ×'
+-  grid.innerHTML = results.map(card).join('') || '<p>No products match your filters.</p>'
++  categoryButton.textContent = (category || '') + ' ×'
++  pages.hidden = true
++  count.textContent = 'Loading…'
++  grid.setAttribute('aria-busy', 'true')
++  try {
++    const { products, total, pageCount } = await listing(query, { featured: featured.checked, signal })
++    if (signal.aborted) return
++    count.textContent =
++      'Showing ' +
++      products.length +
++      (pageCount > 1 ? ' of ' + total : '') +
++      (total === 1 ? ' product' : ' products')
++    grid.innerHTML = products.map(card).join('') || '<p class="notice">No products match your filters.</p>'
++    pages.hidden = pageCount < 2
++    pages.querySelector('span').textContent = 'Page ' + page + ' of ' + pageCount
++    for (const [selector, target] of [
++      ['#previous', page - 1],
++      ['#next', page + 1],
++    ]) {
++      const button = pages.querySelector(selector)
++      button.disabled = target < 1 || target > pageCount
++      button.onclick = () => {
++        render(target)
++        document.querySelector('.toolbar').scrollIntoView()
++      }
++    }
++  } catch {
++    if (signal.aborted) return
++    count.textContent = ''
++    const notice = document.createElement('p')
++    notice.className = 'notice'
++    grid.replaceChildren(notice)
++    retry(notice, () => render(page))
++  } finally {
++    if (!signal.aborted) grid.removeAttribute('aria-busy')
++  }
++}
++
++function schedule() {
++  clearTimeout(timer)
++  controller?.abort()
++  timer = setTimeout(() => render(), 220)
++}
++
++function updateRange() {
+   const range = document.querySelector('.range')
+   range.style.setProperty('--start', (min.value / max.max) * 100 + '%')
+   range.style.setProperty('--end', (max.value / max.max) * 100 + '%')
+   min.style.zIndex = min.valueAsNumber > max.max / 2 ? 2 : 0
+   document.querySelector('output[for=min]').value = '$' + min.value
+-  document.querySelector('output[for=max]').value = '$' + max.value
++  document.querySelector('output[for=max]').value = '$' + max.value + (max.value === max.max ? '+' : '')
+ }
+ 
+ function toggleFilters(open) {
+@@ -64,13 +137,15 @@ function toggleFilters(open) {
+ toggle.onclick = () => toggleFilters(toggle.getAttribute('aria-expanded') !== 'true')
+ form.oninput = (event) => {
+   const input = event.target
+-  if (input.type === 'checkbox') {
+-    for (const box of form.querySelectorAll('input:checked')) {
++  if (input.matches('.checks input')) {
++    for (const box of form.querySelectorAll('.checks input:checked')) {
+       if (box !== input) box.checked = false
+     }
+   }
+   if (min.valueAsNumber > max.valueAsNumber) input.value = input === min ? max.value : min.value
+-  render()
++  updateRange()
++  if (input.type === 'range') schedule()
++  else render()
+ }
+ 
+ function clearCategory() {
+@@ -79,14 +154,15 @@ function clearCategory() {
+   render()
+ }
+ 
+-form.querySelector('button').onclick = () => {
++form.querySelector('.accent').onclick = () => {
+   form.reset()
++  updateRange()
+   search.value = ''
+   sort.value = ''
+   clearCategory()
+ }
+ categoryButton.onclick = clearCategory
+-search.oninput = render
++search.oninput = schedule
+ search.form.onsubmit = (event) => {
+   event.preventDefault()
+   search.blur()
+@@ -94,13 +170,15 @@ search.form.onsubmit = (event) => {
+   document.querySelector('#search-toggle').setAttribute('aria-expanded', 'false')
+   render()
+ }
+-sort.onchange = render
++sort.onchange = () => render()
+ grid.onclick = (event) => {
+   const button = event.target.closest('button[data-id]')
+   if (!button) return
+-  const id = Number(button.dataset.id)
++  const id = idFor(skuFor(button.dataset.id))
+   addProduct(id)
+   button.innerHTML = buttonLabel(id)
+ }
+ toggleFilters(true)
++updateRange()
++loadTags()
+ render()
+diff --git a/storefront/js/icons.js b/storefront/js/icons.js
+index 562cacb..6e74bff 100644
+--- a/storefront/js/icons.js
++++ b/storefront/js/icons.js
+@@ -1,4 +1,5 @@
+ const paths = {
++  user: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2Z',
+   cart: 'M2 3h3l3 13h11l2-9H6 M10 20a1 1 0 1 1-2 0 1 1 0 0 1 2 0 M20 20a1 1 0 1 1-2 0 1 1 0 0 1 2 0',
+   search: 'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0 M16 16l5 5',
+   menu: 'M4 6h16M4 12h16M4 18h16',
+diff --git a/storefront/js/layout.js b/storefront/js/layout.js
+index 07be598..305eb5a 100644
+--- a/storefront/js/layout.js
++++ b/storefront/js/layout.js
+@@ -1,4 +1,5 @@
+-import { products } from './products.js'
++import { labels, retry } from './api.js'
++import { setupAccount } from './account.js'
+ import { updateBadge, inCart } from './store.js'
+ import { icon } from './icons.js'
+ 
+@@ -16,7 +17,6 @@ export function buttonLabel(id) {
+   return inCart(id) ? icon('check') + ' In Cart' : icon('cart') + ' Add to Cart'
+ }
+ 
+-const categories = [...new Set(products.map((product) => product.category))]
+ document.querySelector('header').innerHTML = `
+   <div class="container header-row">
+     <a class="brand" href="catalog.html" aria-label="BuildMart">
+@@ -26,7 +26,7 @@ document.querySelector('header').innerHTML = `
+       <a href="catalog.html">Products</a>
+       <details id="categories">
+         <summary>Categories</summary>
+-        <div>${categories.map((name) => `<a href="catalog.html?category=${encodeURIComponent(name)}">${name}</a>`).join('')}</div>
++        <div>Loading…</div>
+       </details>
+       <button data-info="Deals">Deals</button>
+       <a href="#about">About</a>
+@@ -36,6 +36,7 @@ document.querySelector('header').innerHTML = `
+       <input type="search" aria-label="Search products" name="q" placeholder="Search products...">
+     </form>
+     <div class="actions">
++      <button id="account" aria-label="Sign in"></button>
+       <button id="search-toggle" aria-label="Search" aria-expanded="false">${icon('search')}</button>
+       <a class="cart-link" href="cart.html">${icon('cart')}<span id="badge" aria-live="polite" hidden></span></a>
+       <button id="menu-toggle" aria-label="Menu" aria-expanded="false">${icon('menu')}</button>
+@@ -104,13 +105,13 @@ const info = {
+   FAQs: 'To change quantities, use the + and − controls in your cart. Enter a promo code below your items and select Apply.',
+   'Shipping & Tracking': 'Estimated delivery takes 3–5 business days. Tracking is unavailable in this demo.',
+   'Privacy Policy':
+-    'Your cart and promo code are saved in this browser. The demo does not send order or email details to a server.',
++    'Your cart and promo code are saved in this browser. Account details are sent to the store server when you sign in or register.',
+   Newsletter: 'Subscriptions are unavailable in this demo. Your email has not been saved.',
+   Checkout: 'Checkout is unavailable in this demo. Your cart is saved and no order has been placed.',
+ }
+ 
+ function showInfo(title) {
+-  const dialog = document.querySelector('dialog')
++  const dialog = document.querySelector('footer dialog')
+   dialog.querySelector('h2').textContent = title
+   dialog.querySelector('p').textContent = info[title]
+   dialog.showModal()
+@@ -121,6 +122,26 @@ const menuToggle = document.querySelector('#menu-toggle')
+ const search = document.querySelector('.search')
+ const searchToggle = document.querySelector('#search-toggle')
+ const categoryMenu = document.querySelector('#categories')
++setupAccount()
++async function loadCategories() {
++  const menu = categoryMenu.querySelector('div')
++  menu.textContent = 'Loading…'
++  try {
++    const categories = await labels('categories')
++    menu.replaceChildren(
++      ...categories.map(({ name }) => {
++        const link = document.createElement('a')
++        link.textContent = name
++        link.href = 'catalog.html?category=' + encodeURIComponent(name)
++        return link
++      }),
++    )
++    if (!categories.length) menu.textContent = 'No categories'
++  } catch {
++    retry(menu, loadCategories, 'Categories unavailable.')
++  }
++}
++loadCategories()
+ 
+ function closeMenus() {
+   categoryMenu.open = false
+diff --git a/storefront/js/product.js b/storefront/js/product.js
+index 65ac683..029f9db 100644
+--- a/storefront/js/product.js
++++ b/storefront/js/product.js
+@@ -1,12 +1,11 @@
+-import { products } from './products.js'
++import { api, byIds, listing, productFrom, retry, escapeHtml as html, skuFor } from './api.js'
+ import { addProduct } from './store.js'
+ import { icon } from './icons.js'
+ import { buttonLabel, money, rating } from './layout.js'
+ 
+-const id = Number(new URLSearchParams(location.search).get('id'))
+-const product = products.find((item) => item.id === id)
+-
+-function createGallery(images) {
++const params = new URLSearchParams(location.search)
++function createGallery(product) {
++  const { images } = product
+   const slides = document.querySelector('#slides')
+   const thumbs = document.querySelector('#thumbs')
+   let current = 0
+@@ -33,6 +32,7 @@ function createGallery(images) {
+   })
+   const prev = document.querySelector('#prev')
+   const next = document.querySelector('#next')
++  prev.hidden = next.hidden = images.length < 2
+   prev.innerHTML = icon('left')
+   next.innerHTML = icon('right')
+   prev.onclick = () => show(current - 1)
+@@ -48,7 +48,7 @@ function createGallery(images) {
+   show(0)
+ }
+ 
+-function setupPurchase() {
++function setupPurchase({ id, stock }) {
+   const input = document.querySelector('#quantity')
+   const add = document.querySelector('#add')
+   function setAmount(value) {
+@@ -57,6 +57,12 @@ function setupPurchase() {
+   input.onchange = () => setAmount(input.valueAsNumber)
+   document.querySelector('#decrease').onclick = () => setAmount(input.valueAsNumber - 1)
+   document.querySelector('#increase').onclick = () => setAmount(input.valueAsNumber + 1)
++  if (!stock) {
++    for (const element of [input, add, ...document.querySelectorAll('.quantity button, #buy')])
++      element.disabled = true
++    add.textContent = 'Out of stock'
++    return
++  }
+   add.innerHTML = buttonLabel(id)
+   add.onclick = () => {
+     addProduct(id, input.valueAsNumber)
+@@ -68,7 +74,7 @@ function setupPurchase() {
+   }
+ }
+ 
+-function showProduct() {
++function showProduct(product) {
+   document.title = product.name + ' — BuildMart'
+   document.querySelector('#name').textContent = product.name
+   document.querySelector('h1').textContent = product.name
+@@ -83,7 +89,7 @@ function showProduct() {
+   const expand = document.querySelector('#expand')
+   const specs = document.querySelector('#specifications')
+   specs.querySelector('dl').innerHTML = Object.entries(product.specs)
+-    .map(([key, value]) => `<dt>${key}</dt><dd>${value}</dd>`)
++    .map(([key, value]) => `<dt>${html(key)}</dt><dd>${html(value)}</dd>`)
+     .join('')
+   expand.insertAdjacentHTML('beforeend', icon('down'))
+   expand.onclick = () => {
+@@ -91,20 +97,58 @@ function showProduct() {
+     expand.setAttribute('aria-expanded', !specs.inert)
+   }
+ 
+-  const related = products.filter((item) => item.id !== id)
+-  related.sort((a, b) => Number(b.category === product.category) - Number(a.category === product.category))
+-  document.querySelector('.related .grid').innerHTML = related
+-    .slice(0, 3)
+-    .map(
+-      (item) =>
+-        `<a href="product.html?id=${item.id}"><img src="${item.images[0]}" alt="">${item.name}<b>${money(item.price)}</b></a>`,
+-    )
+-    .join('')
+-  createGallery(product.images)
+-  setupPurchase()
++  createGallery(product)
++  setupPurchase(product)
++  loadRelated(product)
+ }
+ 
+-if (product) showProduct()
+-else
+-  document.querySelector('main').innerHTML =
+-    '<h1>Product not found</h1><a href="catalog.html">Вернуться в каталог</a>'
++async function loadRelated(product) {
++  const grid = document.querySelector('.related .grid')
++  grid.textContent = 'Loading…'
++  try {
++    const { products } = await listing({ pageSize: 3, 'filters[sku][$ne]': product.sku }, { featured: true })
++    if (!products.length) grid.parentElement.hidden = true
++    grid.innerHTML = products
++      .map(
++        (item) =>
++          `<a href="product.html?id=${encodeURIComponent(item.id)}"><img src="${html(item.images[0])}" alt="">${html(item.name)}<b>${money(item.price)}</b></a>`,
++      )
++      .join('')
++  } catch {
++    retry(grid, () => loadRelated(product), 'Recommendations unavailable.')
++  }
++}
++
++const main = document.querySelector('main')
++const notice = document.createElement('p')
++notice.className = 'notice'
++notice.setAttribute('role', 'status')
++main.before(notice)
++main.hidden = true
++async function loadProduct() {
++  notice.textContent = 'Loading product…'
++  const documentId = params.get('documentId')
++  const id = params.get('id')
++  try {
++    let product
++    if (documentId) {
++      const { data } = await api('products/' + encodeURIComponent(documentId) + '?populate=*')
++      if (data) product = productFrom(data)
++    } else if (skuFor(id)) {
++      ;[product] = await byIds([id])
++    }
++    if (!product) return notFound()
++    showProduct(product)
++    main.hidden = false
++    notice.remove()
++  } catch (error) {
++    if (error.status === 404) return notFound()
++    retry(notice, loadProduct, 'Could not load this product.')
++  }
++}
++function notFound() {
++  notice.remove()
++  main.innerHTML = '<h1>Product not found</h1><a href="catalog.html">Return to catalog</a>'
++  main.hidden = false
++}
++loadProduct()
+diff --git a/storefront/js/store.js b/storefront/js/store.js
+index cfc7d5c..ebef69a 100644
+--- a/storefront/js/store.js
++++ b/storefront/js/store.js
+@@ -1,16 +1,17 @@
+-import { products } from './products.js'
++import { skuFor, idFor } from './api.js'
+ import { calculateCart, isValidPromo, setQuantity } from './shop.js'
+ 
+ const key = 'buildmart_cart'
+-const items = {}
++const items = Object.create(null)
+ let promo = ''
+ 
+ function load() {
+   try {
+     const saved = JSON.parse(localStorage.getItem(key) || '[]')
+     for (const { id, quantity } of saved) {
+-      if (products.some((p) => p.id === id) && Number.isSafeInteger(quantity) && quantity > 0) {
+-        items[id] = quantity
++      const sku = skuFor(id)
++      if (sku && Number.isSafeInteger(quantity) && quantity > 0) {
++        items[idFor(sku)] = quantity
+       }
+     }
+     promo = localStorage.getItem('buildmart_promo') || ''
+@@ -20,10 +21,10 @@ function load() {
+ }
+ 
+ function save() {
+-  const { rows, count } = getCart()
+-  if (!count) promo = ''
++  const ids = cartIds()
++  if (!ids.length) promo = ''
+   try {
+-    const saved = rows.map(({ product, quantity }) => ({ id: product.id, quantity }))
++    const saved = ids.map((id) => ({ id, quantity: items[id] }))
+     localStorage.setItem(key, JSON.stringify(saved))
+     localStorage.setItem('buildmart_promo', promo)
+   } catch {
+@@ -32,7 +33,11 @@ function save() {
+   updateBadge()
+ }
+ 
+-export function getCart() {
++export function cartIds() {
++  return Object.keys(items).map((key) => idFor(skuFor(key)))
++}
++
++export function getCart(products) {
+   return calculateCart(products, items, promo)
+ }
+ 
+@@ -58,7 +63,7 @@ export function applyPromo(code) {
+ 
+ export function updateBadge() {
+   const badge = document.querySelector('#badge')
+-  const count = getCart().count
++  const count = Object.values(items).reduce((sum, n) => sum + n, 0)
+   badge.textContent = count
+   badge.hidden = count === 0
+   badge.parentElement.setAttribute('aria-label', 'Cart (' + count + ')')
+diff --git a/tests/api.test.js b/tests/api.test.js
+new file mode 100644
+index 0000000..c72e074
+--- /dev/null
++++ b/tests/api.test.js
+@@ -0,0 +1,55 @@
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import { idFor, skuFor, productFrom, byIds, origin, escapeHtml } from '../storefront/js/api.js'
++
++test('Старые числовые ссылки и произвольные артикулы однозначно соответствуют друг другу', () => {
++  for (let id = 1; id <= 6; id++) {
++    assert.equal(skuFor(String(id)), 'BM-00' + id)
++    assert.equal(idFor(skuFor(id)), id)
++  }
++  for (const sku of ['C-20', 'X&1', '002', 'BM-2', 'BM-0100', 'sku:ABC']) {
++    assert.equal(skuFor(idFor(sku)), sku)
++  }
++  for (const invalid of [null, '', '0', '-1', 'abc', '__proto__']) assert.equal(skuFor(invalid), '')
++})
++
++test('Цена, категория, пути изображений и вывод текста из API', () => {
++  const row = productFrom({
++    sku: 'BM-005',
++    priceCents: 4599,
++    category: { name: 'Paint' },
++    images: [{ url: '/uploads/paint.jpg' }],
++  })
++  assert.equal(row.id, 5)
++  assert.equal(row.price, 45.99)
++  assert.equal(row.category, 'Paint')
++  assert.deepEqual(row.images, [origin + '/uploads/paint.jpg'])
++  assert.deepEqual(productFrom({ sku: 'ABC', priceCents: 89 }).images, ['images/logo.svg'])
++  assert.equal(escapeHtml('"<b>&'), '&quot;&lt;b&gt;&amp;')
++})
++
++test('Позиции корзины загружаются по артикулам вне страницы каталога', async (t) => {
++  const batches = []
++  t.mock.method(globalThis, 'fetch', async (url) => {
++    const params = new URL(url).searchParams
++    const skus = Array.from(params)
++      .filter(([key]) => key.startsWith('filters[sku][$in]'))
++      .map(([, sku]) => sku)
++    batches.push(skus)
++    return Response.json({
++      data: skus.map((sku) => ({ sku, priceCents: 89 })),
++      meta: { pagination: { total: skus.length } },
++    })
++  })
++  const ids = Array.from({ length: 21 }, (_, i) => i + 1)
++  const rows = await byIds(ids)
++  assert.deepEqual(
++    rows.map((row) => row.id),
++    ids,
++  )
++  assert.deepEqual(
++    batches.map((batch) => batch.length),
++    [20, 1],
++  )
++  assert.deepEqual(await byIds([]), [])
++})
