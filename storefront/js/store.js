@@ -1,16 +1,17 @@
-import { products } from './products.js'
+import { skuFor, idFor } from './api.js'
 import { calculateCart, isValidPromo, setQuantity } from './shop.js'
 
 const key = 'buildmart_cart'
-const items = {}
+const items = Object.create(null)
 let promo = ''
 
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(key) || '[]')
     for (const { id, quantity } of saved) {
-      if (products.some((p) => p.id === id) && Number.isSafeInteger(quantity) && quantity > 0) {
-        items[id] = quantity
+      const sku = skuFor(id)
+      if (sku && Number.isSafeInteger(quantity) && quantity > 0) {
+        items[idFor(sku)] = quantity
       }
     }
     promo = localStorage.getItem('buildmart_promo') || ''
@@ -20,10 +21,10 @@ function load() {
 }
 
 function save() {
-  const { rows, count } = getCart()
-  if (!count) promo = ''
+  const ids = cartIds()
+  if (!ids.length) promo = ''
   try {
-    const saved = rows.map(({ product, quantity }) => ({ id: product.id, quantity }))
+    const saved = ids.map((id) => ({ id, quantity: items[id] }))
     localStorage.setItem(key, JSON.stringify(saved))
     localStorage.setItem('buildmart_promo', promo)
   } catch {
@@ -32,7 +33,11 @@ function save() {
   updateBadge()
 }
 
-export function getCart() {
+export function cartIds() {
+  return Object.keys(items).map((key) => idFor(skuFor(key)))
+}
+
+export function getCart(products) {
   return calculateCart(products, items, promo)
 }
 
@@ -58,7 +63,7 @@ export function applyPromo(code) {
 
 export function updateBadge() {
   const badge = document.querySelector('#badge')
-  const count = getCart().count
+  const count = Object.values(items).reduce((sum, n) => sum + n, 0)
   badge.textContent = count
   badge.hidden = count === 0
   badge.parentElement.setAttribute('aria-label', 'Cart (' + count + ')')

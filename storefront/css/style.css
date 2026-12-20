@@ -115,6 +115,24 @@ footer p { max-width: 300px; }
 dialog { border: none; border-radius: 12px; padding: 28px; color: var(--dark); width: min(400px,90%); font-size: 16px; line-height: 24px; }
 dialog p { margin-block: 16px 24px; }
 dialog::backdrop { background: #10182870; }
+#account { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 14px; font-weight: 500; }
+#account:hover, #account-dialog .mode:hover { color: var(--orange); }
+#account-dialog h2 { overflow-wrap: anywhere; padding-right: 28px; }
+#account-dialog .dismiss { position: absolute; top: 16px; right: 16px; font-size: 24px; padding: 8px; }
+#account-dialog form, #account-dialog label { display: grid; gap: 12px; }
+#account-dialog form { margin-top: 20px; font-size: 14px; }
+#account-dialog label { gap: 4px; font-weight: 500; }
+#account-dialog p { margin: 0; color: #b91c1c; }
+#account-dialog p:empty { display: none; }
+#account-dialog .mode { font-weight: 500; }
+.notice { grid-column: 1 / -1; color: var(--text); padding-block: 24px; text-align: center; }
+.notice .outline { margin-left: 8px; }
+@media (max-width: 1040px) {
+  #account span { display: none; }
+}
+@media (max-width: 390px) {
+  .actions { gap: 4px; }
+}
 
 @media (max-width: 1000px) {
   nav { gap: 16px; }
