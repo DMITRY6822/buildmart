@@ -16,13 +16,14 @@ module.exports = async function testApp(t) {
   })
   await app.load()
   await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve))
-  const base = 'http://127.0.0.1:' + app.server.httpServer.address().port + '/api'
-  async function request(route, { method = 'GET', token, body, status = 200, idempotencyKey } = {}) {
+  const origin = 'http://127.0.0.1:' + app.server.httpServer.address().port
+  async function send(route, { method = 'GET', token, body, status = 200, idempotencyKey } = {}) {
     const headers = { 'Content-Type': 'application/json' }
     if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
     if (token) headers.Authorization = 'Bearer ' + token
-    const response = await fetch(base + route, { method, headers, body: JSON.stringify(body) })
-    const json = response.status === 204 ? {} : await response.json()
+    const response = await fetch(origin + route, { method, headers, body: JSON.stringify(body) })
+    // Strapi can return plain text for unsupported HTTP methods.
+    const json = response.headers.get('content-type')?.includes('json') ? await response.json() : {}
     const expected = Array.isArray(status) ? status : [status]
     assert.ok(
       expected.includes(response.status),
@@ -30,5 +31,5 @@ module.exports = async function testApp(t) {
     )
     return json
   }
-  return { app, request }
+  return { app, request: (route, options) => send('/api' + route, options), adminRequest: send }
 }
