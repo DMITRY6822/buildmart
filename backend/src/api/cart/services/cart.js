@@ -1,4 +1,5 @@
 const { errors } = require('@strapi/utils')
+const { createHash } = require('node:crypto')
 
 function invalid(message, code = 'INVALID_CART') {
   throw new errors.ValidationError(message, { code })
@@ -27,8 +28,11 @@ function readCart(body) {
 
 // Quotes are read-only. Checkout must recheck the published prices and stock.
 module.exports = ({ strapi }) => ({
-  async quote(body) {
-    const { lines, code } = readCart(body)
+  readCart,
+  quote(body) {
+    return this.price(readCart(body))
+  },
+  async price({ lines, code }) {
     const products = await strapi.documents('api::product.product').findMany({
       status: 'published',
       filters: { sku: { $in: [...lines.keys()] } },
@@ -51,6 +55,7 @@ module.exports = ({ strapi }) => ({
         invalid('Сумма корзины слишком велика')
       }
       items.push({
+        documentId: product.documentId,
         sku,
         quantity,
         lineTotalCents,
@@ -64,7 +69,14 @@ module.exports = ({ strapi }) => ({
     if (issues.length) return { issues }
     const taxCents = Math.round((subtotalCents * 8) / 100)
     const discountCents = code ? Math.round((subtotalCents + taxCents) / 10) : 0
+    // Include each price so compensating changes cannot hide behind an unchanged total.
+    const prices = items.map(({ sku, quantity, priceCents }) => [sku, quantity, priceCents])
+    prices.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    const quoteId = createHash('sha256')
+      .update(JSON.stringify([prices, code, taxCents, discountCents]))
+      .digest('hex')
     return {
+      quoteId,
       items,
       promoCode: code,
       subtotalCents,
