@@ -38,6 +38,9 @@ async function setupRoles({ strapi }) {
   for (const role of await roles.findMany({ populate: ['permissions'] })) {
     if (!['public', 'authenticated', 'editor'].includes(role.type)) continue
     const required = new Set(models.flatMap((uid) => [uid + '.find', uid + '.findOne']))
+    if (role.type === 'authenticated') {
+      for (const action of ['create', 'mine', 'findOne']) required.add('api::order.order.' + action)
+    }
     if (role.type === 'editor') for (const action of writes) required.add(action)
     if (role.type !== 'public') {
       required.add(prefix + 'user.me')
