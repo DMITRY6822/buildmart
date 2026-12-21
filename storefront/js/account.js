@@ -14,12 +14,14 @@ export function setupAccount() {
       <label>Email<input name="email" type="email" autocomplete="email" required></label>
       <label>Password<input name="password" type="password" minlength="6" required></label>
       <p role="alert"></p>
+      <a class="primary" id="my-orders" href="orders.html" hidden>${icon('box')} My orders</a>
       <button class="primary"></button>
       <button class="mode" type="button"></button>
     </form>`
   document.body.append(dialog)
   const form = dialog.querySelector('form')
-  const submit = form.querySelector('.primary')
+  const submit = form.querySelector('button.primary')
+  const orders = form.querySelector('#my-orders')
   const mode = form.querySelector('.mode')
   const message = form.querySelector('p')
   const title = dialog.querySelector('h2')
@@ -60,6 +62,8 @@ export function setupAccount() {
     trigger.setAttribute('aria-label', label)
     trigger.disabled = pending
     submit.disabled = pending
+    orders.hidden = !signedIn || pending
+    submit.className = signedIn ? 'outline' : 'primary'
     mode.disabled = pending
     const action = registering ? 'Create account' : 'Sign in'
     title.textContent = signedIn ? session.user.username : action
