@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My orders — BuildMart</title>
+  <link rel="icon" href="images/logo.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/orders.css">
+  <script type="module" src="js/orders.js"></script>
+</head>
+<body>
+  <header></header>
+  <main class="container orders-page">
+    <div class="history-head">
+      <div>
+        <h1 tabindex="-1">My orders</h1>
+        <p id="customer"></p>
+      </div>
+      <button class="outline" id="refresh-orders" hidden>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4"/>
+        </svg>
+        Refresh
+      </button>
+    </div>
+    <section id="history-state" class="panel" role="status">Loading your orders…</section>
+    <section id="history" aria-label="Order history"></section>
+    <div id="order-pages" hidden>
+      <button class="outline" id="previous">Previous</button>
+      <span aria-live="polite"></span>
+      <button class="outline" id="next">Next</button>
+    </div>
+  </main>
+  <footer></footer>
+</body>
+</html>
