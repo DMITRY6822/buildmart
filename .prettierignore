@@ -1,4 +1,4 @@
-backend/.strapi/
+backend/.*/
 backend/dist/
 backend/build/
 backend/public/

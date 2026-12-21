@@ -3,7 +3,7 @@ import globals from 'globals'
 
 export default [
   {
-    ignores: ['backend/.strapi/**', 'backend/build/**', 'backend/dist/**', 'backend/public/**'],
+    ignores: ['backend/.*/**', 'backend/build/**', 'backend/dist/**', 'backend/public/**'],
   },
   js.configs.recommended,
   {
