@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BuildMart · Вариант 2 · Памятка для защиты</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e8edf0;font:15px/1.38 'Segoe UI',sans-serif;color:#142d40}
+main{width:min(100%,850px);margin:24px auto;background:white;padding:35px 40px}
+header,footer,.flow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:30px;letter-spacing:-1px;margin:0}h2{font-size:18px;margin:18px 0 6px}
+a{color:#006958;text-underline-offset:3px}button{background:#11354b;color:white;border:0;border-radius:4px;padding:9px 16px;cursor:pointer}
+small{font-weight:bold;letter-spacing:1px;color:#007263}.flow{border-block:2px solid #007263;margin-top:12px;padding:10px 0;font-weight:650}
+p{margin:6px 0}table{border-collapse:collapse;width:100%}td{padding:5px 7px;border-bottom:1px solid #cedbdd;vertical-align:top}td:first-child{width:24%;font-weight:650}code{font:0.91em Consolas,monospace;color:#134c62;overflow-wrap:anywhere}ol{padding-left:22px;margin:6px 0}li{margin:5px 0}li::marker{font-weight:bold;color:#007263}
+aside{background:#edf6f3;padding:10px 14px;border-left:3px solid #007263;margin:12px 0}
+footer{border-top:2px solid #142d40;padding-top:10px;margin-top:15px;font-size:13px}
+@media(max-width:640px){main{margin:0;padding:16px}.flow,footer,header{flex-wrap:wrap}td{padding:5px 3px}}
+@page{size:A4;margin:12mm}
+@media print{body{background:white;font-size:10pt}main{margin:0;width:100%;padding:0}button{display:none}h1{font-size:20pt}h2{font-size:13pt;margin-top:12px}a{text-decoration:none}footer{font-size:9pt}}
+</style></head>
+<body><main>
+<header><div><small>ВАРИАНТ 2 &nbsp; / &nbsp; REST API</small><h1>BuildMart · защита проекта</h1></div><button onclick="window.print()">Печать / PDF</button></header>
+<div class="flow"><span>Витрина JS</span>→<span>NestJS + JWT</span>→<span>TypeORM</span>→<span>PostgreSQL</span></div>
+<p>Redis хранит готовые страницы каталога. При промахе NestJS запрашивает PostgreSQL, сохраняет результат на 90 секунд и возвращает его клиенту.</p>
+<h2>1. Запуск и карта кода</h2>
+<p><code>npm run setup</code> → <code>docker compose up --build -d --wait</code> → <code>docker compose ps</code></p>
+<table>
+<tr><td>Сервер</td><td><code>backend/src/main.ts</code> — NestJS, CORS, проверка входных данных, Swagger.</td></tr>
+<tr><td>Модели</td><td><code>entities.ts</code> — классы TypeORM. <code>migration.ts</code> — таблицы, связи, SAVE10.</td></tr>
+<tr><td>Роли</td><td><code>auth.ts</code> — bcrypt для пароля, JWT на 2 часа. RoleGuard проверяет роль из БД.</td></tr>
+<tr><td>Каталог</td><td><code>products.ts</code> — поиск ILIKE, фильтры, сортировка, skip и take в БД.</td></tr>
+<tr><td>Кэш</td><td><code>cache.ts</code> — ключ зависит от версии каталога и параметров запроса.</td></tr>
+<tr><td>Корзина</td><td><code>cart.ts</code> — владелец, позиции, остатки, скидка, заказ в транзакции.</td></tr>
+<tr><td>Развёртывание</td><td><code>Dockerfile</code> — deps, build, runtime, USER node. <code>compose.yaml</code> — app, postgres, redis, том pgdata. <code>render.yaml</code> — облачная конфигурация.</td></tr>
+</table>
+<h2>2. Показ в Swagger</h2>
+<ol>
+<li><b>Найти по описанию.</b> В <code>GET /api/products</code> задать <code>search=WEATHER</code>, <code>limit=2</code>, <code>sort_by=price</code>, <code>order=asc</code>. В ответе items и meta. Повторить запрос и показать X-Cache HIT.</li>
+<li><b>Войти.</b> Отправить email и пароль в <code>POST /api/auth/register</code>, затем в <code>/api/auth/login</code>. Вставить access_token в Authorize. Роль покупателя — customer.</li>
+<li><b>Добавить.</b> В <code>POST /api/cart/items</code> передать <code>{"product_id":1,"quantity":1}</code>. Подставить ID товара из каталога. Открыть <code>GET /api/cart</code>.</li>
+<li><b>Изменить.</b> В <code>PATCH /api/cart/items/{id}</code> передать <code>{"quantity":2}</code>. Здесь id — номер позиции из корзины. Для удаления использовать DELETE по тому же пути.</li>
+<li><b>Скидка.</b> В <code>POST /api/cart/apply-promo</code> передать <code>{"code":"SAVE10"}</code>. Два товара по 45,99 дают 91,98. Скидка 9,20. Итог <b>82,78</b>.</li>
+<li><b>Проверить права.</b> Создание товара покупателем даст 403. Войти как admin, заменить токен. Создать тестовый товар с тремя URL, изменить цену через PATCH, удалить через <code>DELETE /api/products/{id}</code>. Ответ 204. При следующем запросе каталога будет MISS.</li>
+</ol>
+<aside><b>Почему это работает?</b> Корзина связана с пользователем через user_id. Цены сервер берёт из БД. ON DELETE CASCADE удаляет позиции удалённого товара. История сохраняет цены покупки. После записи меняется версия ключей Redis, старые записи исчезают по TTL.</aside>
+<p><b>Облако.</b> Neon — шесть товаров. Cloudinary — 18 фото. Render запросил платёжные данные, публичного деплоя нет. Показ через локальный Docker. Не показывать секреты из .env.</p>
+<footer><a href="http://127.0.0.1:8130/catalog.html">Витрина</a><a href="http://127.0.0.1:8130/docs">Swagger</a><a href="https://github.com/DMITRY6822/buildmart/blob/main/docs/defense.md">Подробный разбор</a><span>401 — нет входа · 403 — нет прав · 409 — конфликт</span></footer>
+</main></body></html>

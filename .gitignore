@@ -6,10 +6,8 @@ node_modules/
 .env.*
 !.env.example
 *.log
-backend/.tmp/
-backend/.cache/
-backend/.strapi/
-backend/.strapi-updater.json
+backend/.*/
+backend/.*-updater.json
 backend/build/
 backend/dist/
 backend/types/generated/
@@ -17,3 +15,4 @@ backend/*.db*
 backend/*.sqlite*
 backend/public/uploads/*
 !backend/public/uploads/.gitkeep
+.neon

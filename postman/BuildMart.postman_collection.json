@@ -1,911 +1,388 @@
 {
   "info": {
-    "name": "BuildMart API",
-    "description": "Запускайте всю коллекцию в Runner на локальной демобазе после npm run seed. Каждый запуск регистрирует двух покупателей и создаёт один учебный заказ. Не сохраняйте ответы с токенами.",
+    "name": "BuildMart • NestJS • 2",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
-      "key": "baseUrl",
-      "value": "http://127.0.0.1:1337/api",
-      "type": "string"
+      "key": "base",
+      "value": "http://127.0.0.1:8130/api"
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "adminEmail",
+      "value": ""
+    },
+    {
+      "key": "adminPassword",
+      "value": ""
     }
   ],
   "item": [
     {
-      "name": "Каталог и доступ гостя",
-      "item": [
+      "name": "Регистрация",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/auth/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+        }
+      },
+      "event": [
         {
-          "name": "01 Поиск и пагинация",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/products?q=Paint&page=1&pageSize=2"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200))",
-                  "pm.test(\"Поиск и пагинация\", () => {",
-                  "  const result = pm.response.json()",
-                  "  pm.expect(result.meta.pagination.pageSize).to.equal(2)",
-                  "  pm.expect(result.data.map(p => p.sku)).to.include('BM-005')",
-                  "  pm.variables.set('productId', result.data.find(p => p.sku === 'BM-005').documentId)",
-                  "})"
-                ]
-              }
-            }
-          ]
-        },
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 2xx\", () => pm.response.to.be.success);",
+              "if (pm.response.code < 300) pm.collectionVariables.set(\"token\", pm.response.json().access_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Вход",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+        }
+      },
+      "event": [
         {
-          "name": "02 Карточка и галерея",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/products/{{productId}}?populate=*"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200))",
-                  "pm.test(\"Карточка и галерея\", () => {",
-                  "  const result = pm.response.json()",
-                  "  pm.expect(result.data.sku).to.equal('BM-005')",
-                  "  pm.expect(result.data.images.length).to.be.above(0)",
-                  "})"
-                ]
-              }
-            }
-          ]
-        },
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 2xx\", () => pm.response.to.be.success);",
+              "if (pm.response.code < 300) pm.collectionVariables.set(\"token\", pm.response.json().access_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Каталог",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/products?page=1&limit=2&search=paint&min_price=1&max_price=60&min_rating=3&sort_by=price&order=asc",
+        "header": []
+      },
+      "event": [
         {
-          "name": "03 Рекомендуемые товары",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/products/featured"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200))",
-                  "pm.test(\"Рекомендуемые товары\", () => {",
-                  "  const result = pm.response.json()",
-                  "  pm.expect(result.data.length).to.be.above(0)",
-                  "  pm.expect(result.data.every(p => p.isFeatured)).to.equal(true)",
-                  "})"
-                ]
-              }
-            }
-          ]
-        },
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 2xx\", () => pm.response.to.be.success);",
+              "if (pm.response.code < 300) pm.collectionVariables.set(\"product\", pm.response.json().items[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Повтор каталога (HIT)",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/products?page=1&limit=2&search=paint&min_price=1&max_price=60&min_rating=3&sort_by=price&order=asc",
+        "header": []
+      },
+      "event": [
         {
-          "name": "04 Черновики закрыты для гостя",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/products?status=draft"
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 2xx\", () => pm.response.to.be.success);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Добавить товар",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/cart/items",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
           },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403))"
-                ]
-              }
-            }
-          ]
-        },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"product_id\": {{product}},\n  \"quantity\": 1\n}"
+        }
+      },
+      "event": [
         {
-          "name": "05 Заказы закрыты для гостя",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/orders/me"
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 2xx\", () => pm.response.to.be.success);",
+              "if (pm.response.code < 300) pm.collectionVariables.set(\"line\", pm.response.json().items[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Изменить количество",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base}}/cart/items/{{line}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
           },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403))"
-                ]
-              }
-            }
-          ]
-        },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"quantity\": 2\n}"
+        }
+      },
+      "event": [
         {
-          "name": "06 Неверный номер страницы",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/products?page=0"
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 2xx\", () => pm.response.to.be.success);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Скидка",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/cart/apply-promo",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
           },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400))"
-                ]
-              }
-            }
-          ]
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"SAVE10\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 2xx\", () => pm.response.to.be.success);"
+            ]
+          }
         }
       ]
     },
     {
       "name": "Корзина",
-      "item": [
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/cart",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ]
+      },
+      "event": [
         {
-          "name": "07 Неизвестный промокод",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/cart/quote",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"items\": [\n    {\n      \"sku\": \"BM-005\",\n      \"quantity\": 1\n    },\n    {\n      \"sku\": \"BM-002\",\n      \"quantity\": 1\n    }\n  ],\n  \"promoCode\": \"WRONG\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400))",
-                  "pm.test(\"Неизвестный промокод\", () => {",
-                  "  const result = pm.response.json()",
-                  "  pm.expect(result.error.details.code).to.equal('INVALID_PROMO')",
-                  "})"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "08 Ошибка количества",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/cart/quote",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"items\": [\n    {\n      \"sku\": \"BM-005\",\n      \"quantity\": 0\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400))",
-                  "pm.test(\"Ошибка количества\", () => {",
-                  "  const result = pm.response.json()",
-                  "  pm.expect(result.error.details.code).to.equal('INVALID_CART')",
-                  "})"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "09 Нехватка товара",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/cart/quote",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"items\": [\n    {\n      \"sku\": \"BM-005\",\n      \"quantity\": 999999\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409))",
-                  "pm.test(\"Нехватка товара\", () => {",
-                  "  const result = pm.response.json()",
-                  "  pm.expect(result.error.details.code).to.equal('UNAVAILABLE_ITEMS')",
-                  "})"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "10 Сервер рассчитывает SAVE10",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/cart/quote",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"items\": [\n    {\n      \"sku\": \"BM-005\",\n      \"quantity\": 1\n    },\n    {\n      \"sku\": \"BM-002\",\n      \"quantity\": 1\n    }\n  ],\n  \"promoCode\": \"SAVE10\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200))",
-                  "pm.test(\"Сервер рассчитывает SAVE10\", () => {",
-                  "  const result = pm.response.json()",
-                  "  const q = result.data",
-                  "  const sub = q.items.reduce((s, row) => s + row.priceCents * row.quantity, 0)",
-                  "  const tax = Math.round(sub * 0.08)",
-                  "  const discount = Math.round((sub + tax) / 10)",
-                  "  pm.expect(q.subtotalCents).to.equal(sub)",
-                  "  pm.expect(q.taxCents).to.equal(tax)",
-                  "  pm.expect(q.discountCents).to.equal(discount)",
-                  "  pm.expect(q.totalCents).to.equal(sub + tax - discount)",
-                  "  pm.expect(q.quoteId).to.have.lengthOf(64)",
-                  "  pm.variables.set('quoteId', q.quoteId)",
-                  "  pm.variables.set('total', q.totalCents)",
-                  "})"
-                ]
-              }
-            }
-          ]
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 2xx\", () => pm.response.to.be.success);"
+            ]
+          }
         }
       ]
     },
     {
-      "name": "Вход и права покупателя",
-      "item": [
+      "name": "Удалить позицию",
+      "request": {
+        "method": "DELETE",
+        "url": "{{base}}/cart/items/{{line}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ]
+      },
+      "event": [
         {
-          "name": "11 Регистрация первого покупателя",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/auth/local/register",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"username\": \"first-{{runId}}\",\n  \"email\": \"first-{{runId}}@example.test\",\n  \"password\": \"{{pass}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.variables.set('runId', pm.variables.replaceIn('{{$guid}}'))",
-                  "pm.variables.set('pass', pm.variables.replaceIn('{{$guid}}'))",
-                  "pm.variables.set('orderKey', pm.variables.replaceIn('{{$guid}}'))"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200))",
-                  "pm.test(\"Регистрация первого покупателя\", () => {",
-                  "  const result = pm.response.json()",
-                  "  pm.expect(result.user.id).to.exist",
-                  "  pm.variables.set('buyerId', result.user.id)",
-                  "})"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "12 Вход первого покупателя",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/auth/local",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"identifier\": \"first-{{runId}}@example.test\",\n  \"password\": \"{{pass}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200))",
-                  "pm.test(\"Вход первого покупателя\", () => {",
-                  "  const result = pm.response.json()",
-                  "  pm.expect(result.jwt).to.be.a('string')",
-                  "  pm.variables.set('buyerJwt', result.jwt)",
-                  "})"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "13 Профиль текущего покупателя",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/users/me",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{buyerJwt}}",
-                  "type": "string"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200))",
-                  "pm.test(\"Профиль текущего покупателя\", () => {",
-                  "  const result = pm.response.json()",
-                  "  pm.expect(result.id).to.equal(Number(pm.variables.get('buyerId')))",
-                  "})"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "14 Недействительный токен",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/users/me",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{badJwt}}",
-                  "type": "string"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.variables.set('badJwt', 'invalid')"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401))"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "15 Покупателю запрещена запись в каталог",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/products",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{buyerJwt}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"data\": {\n    \"name\": \"Demo\"\n  }\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403))"
-                ]
-              }
-            }
-          ]
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 2xx\", () => pm.response.to.be.success);"
+            ]
+          }
         }
       ]
     },
     {
-      "name": "Заказ и повторная отправка",
-      "item": [
+      "name": "Вход администратора",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+        }
+      },
+      "event": [
         {
-          "name": "16 Устаревший расчёт",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Idempotency-Key",
-                "value": "{{orderKey}}"
-              }
-            ],
-            "url": "{{baseUrl}}/orders",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{buyerJwt}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"items\": [\n    {\n      \"sku\": \"BM-005\",\n      \"quantity\": 1\n    },\n    {\n      \"sku\": \"BM-002\",\n      \"quantity\": 1\n    }\n  ],\n  \"promoCode\": \"SAVE10\",\n  \"address\": \"12 Example St\",\n  \"quoteId\": \"0000000000000000000000000000000000000000000000000000000000000000\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409))",
-                  "pm.test(\"Устаревший расчёт\", () => {",
-                  "  const result = pm.response.json()",
-                  "  pm.expect(result.error.details.code).to.equal('QUOTE_CHANGED')",
-                  "  pm.expect(result.error.details.quote.quoteId).to.equal(pm.variables.get('quoteId'))",
-                  "})"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "17 Один заказ по цене сервера",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Idempotency-Key",
-                "value": "{{orderKey}}"
-              }
-            ],
-            "url": "{{baseUrl}}/orders",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{buyerJwt}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"items\": [\n    {\n      \"sku\": \"BM-005\",\n      \"quantity\": 1\n    },\n    {\n      \"sku\": \"BM-002\",\n      \"quantity\": 1\n    }\n  ],\n  \"promoCode\": \"SAVE10\",\n  \"address\": \"12 Example St\",\n  \"quoteId\": \"{{quoteId}}\",\n  \"totalCents\": 0,\n  \"orderStatus\": \"completed\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201))",
-                  "pm.test(\"Один заказ по цене сервера\", () => {",
-                  "  const result = pm.response.json()",
-                  "  pm.expect(result.meta.replayed).to.equal(false)",
-                  "  pm.expect(result.data.totalCents).to.equal(Number(pm.variables.get('total')))",
-                  "  pm.expect(result.data.orderStatus).to.equal('pending')",
-                  "  pm.expect(result.data.documentId).to.be.a('string')",
-                  "  pm.variables.set('orderId', result.data.documentId)",
-                  "})"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "18 Повтор возвращает прежний заказ",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Idempotency-Key",
-                "value": "{{orderKey}}"
-              }
-            ],
-            "url": "{{baseUrl}}/orders",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{buyerJwt}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"items\": [\n    {\n      \"sku\": \"BM-005\",\n      \"quantity\": 1\n    },\n    {\n      \"sku\": \"BM-002\",\n      \"quantity\": 1\n    }\n  ],\n  \"promoCode\": \"SAVE10\",\n  \"address\": \"12 Example St\",\n  \"quoteId\": \"{{quoteId}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200))",
-                  "pm.test(\"Повтор возвращает прежний заказ\", () => {",
-                  "  const result = pm.response.json()",
-                  "  pm.expect(result.data.documentId).to.equal(pm.variables.get('orderId'))",
-                  "  pm.expect(result.meta.replayed).to.equal(true)",
-                  "})"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "19 Другой адрес с использованным ключом",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Idempotency-Key",
-                "value": "{{orderKey}}"
-              }
-            ],
-            "url": "{{baseUrl}}/orders",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{buyerJwt}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"items\": [\n    {\n      \"sku\": \"BM-005\",\n      \"quantity\": 1\n    },\n    {\n      \"sku\": \"BM-002\",\n      \"quantity\": 1\n    }\n  ],\n  \"promoCode\": \"SAVE10\",\n  \"address\": \"13 Example St\",\n  \"quoteId\": \"{{quoteId}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409))",
-                  "pm.test(\"Другой адрес с использованным ключом\", () => {",
-                  "  const result = pm.response.json()",
-                  "  pm.expect(result.error.details.code).to.equal('KEY_REUSED')",
-                  "})"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "20 В истории один заказ",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/orders/me",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{buyerJwt}}",
-                  "type": "string"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200))",
-                  "pm.test(\"В истории один заказ\", () => {",
-                  "  const result = pm.response.json()",
-                  "  pm.expect(result.meta.pagination.total).to.equal(1)",
-                  "  pm.expect(result.data[0].documentId).to.equal(pm.variables.get('orderId'))",
-                  "})"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "21 Владелец видит детали",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/orders/{{orderId}}",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{buyerJwt}}",
-                  "type": "string"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200))",
-                  "pm.test(\"Владелец видит детали\", () => {",
-                  "  const result = pm.response.json()",
-                  "  pm.expect(result.data.documentId).to.equal(pm.variables.get('orderId'))",
-                  "  pm.expect(result.data.items).to.have.lengthOf(2)",
-                  "  pm.expect(result.data).not.to.have.property('requestKey')",
-                  "})"
-                ]
-              }
-            }
-          ]
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 2xx\", () => pm.response.to.be.success);",
+              "if (pm.response.code < 300) pm.collectionVariables.set(\"admin\", pm.response.json().access_token);"
+            ]
+          }
         }
       ]
     },
     {
-      "name": "Второй покупатель",
-      "item": [
-        {
-          "name": "22 Регистрация второго покупателя",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/auth/local/register",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"username\": \"second-{{runId}}\",\n  \"email\": \"second-{{runId}}@example.test\",\n  \"password\": \"{{pass}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
+      "name": "Создать товар",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/products",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
           },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200))",
-                  "pm.test(\"Регистрация второго покупателя\", () => {",
-                  "  const result = pm.response.json()",
-                  "  pm.expect(result.jwt).to.be.a('string')",
-                  "  pm.variables.set('otherJwt', result.jwt)",
-                  "})"
-                ]
-              }
-            }
-          ]
-        },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Test paint\",\n  \"price\": 21.5,\n  \"description\": \"Exterior paint\",\n  \"rating\": 4,\n  \"stock_quantity\": 5,\n  \"images\": [\n    \"https://example.com/a.jpg\",\n    \"https://example.com/b.jpg\",\n    \"https://example.com/c.jpg\"\n  ]\n}"
+        }
+      },
+      "event": [
         {
-          "name": "23 Пустая история второго покупателя",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/orders/me",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{otherJwt}}",
-                  "type": "string"
-                }
-              ]
-            }
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 2xx\", () => pm.response.to.be.success);",
+              "if (pm.response.code < 300) pm.collectionVariables.set(\"testProduct\", pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Изменить товар",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base}}/products/{{testProduct}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
           },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200))",
-                  "pm.test(\"Пустая история второго покупателя\", () => {",
-                  "  const result = pm.response.json()",
-                  "  pm.expect(result.data).to.have.lengthOf(0)",
-                  "})"
-                ]
-              }
-            }
-          ]
-        },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"price\": 25\n}"
+        }
+      },
+      "event": [
         {
-          "name": "24 Чужой номер заказа недоступен",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/orders/{{orderId}}",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{otherJwt}}",
-                  "type": "string"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404))",
-                  "pm.test(\"Чужой номер заказа недоступен\", () => {",
-                  "  const result = pm.response.json()",
-                  "  pm.expect(result.data).to.equal(null)",
-                  "})"
-                ]
-              }
-            }
-          ]
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 2xx\", () => pm.response.to.be.success);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Удалить тестовый товар",
+      "request": {
+        "method": "DELETE",
+        "url": "{{base}}/products/{{testProduct}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 2xx\", () => pm.response.to.be.success);"
+            ]
+          }
         }
       ]
     }

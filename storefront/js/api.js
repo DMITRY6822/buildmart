@@ -1,13 +1,13 @@
-export const origin = 'http://127.0.0.1:1337'
+export const origin = globalThis.location?.origin || 'http://127.0.0.1:8130'
 
-export async function api(route, { body, token, signal, idempotencyKey } = {}) {
+export async function api(route, { body, method, token, signal, idempotencyKey } = {}) {
   const headers = {}
   if (token) headers.Authorization = 'Bearer ' + token
   if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
   if (body) headers['Content-Type'] = 'application/json'
   const timeout = AbortSignal.timeout(12000)
   const response = await fetch(origin + '/api/' + route, {
-    method: body ? 'POST' : 'GET',
+    method: method || (body ? 'POST' : 'GET'),
     headers,
     body: JSON.stringify(body),
     credentials: body || token ? 'include' : 'omit',
@@ -17,10 +17,10 @@ export async function api(route, { body, token, signal, idempotencyKey } = {}) {
     const error = new Error('Request failed')
     error.status = response.status
     const payload = await response.json().catch(() => null)
-    error.details = payload?.error?.details
+    error.details = payload?.error?.details ?? payload
     throw error
   }
-  return response.json()
+  return response.status === 204 ? null : response.json()
 }
 
 // Keep legacy numeric IDs for the original catalog. Other SKUs use their own namespace.
@@ -37,18 +37,18 @@ export function skuFor(id) {
 
 export function productFrom(row) {
   const images = (row.images || [])
-    .map((file) => new URL(file.url, origin))
+    .map((file) => new URL(file.url ?? file, origin))
     .filter((url) => ['https:', 'http:'].includes(url.protocol))
     .map((url) => url.href)
   return {
     id: idFor(row.sku),
     sku: row.sku,
-    documentId: row.documentId,
-    name: row.name,
-    category: row.category?.name || '',
-    price: row.priceCents / 100,
+    documentId: row.id,
+    name: row.title ?? row.name,
+    category: row.category?.name ?? row.category ?? '',
+    price: row.price ?? row.priceCents / 100,
     rating: row.rating ?? 0,
-    stock: row.stock,
+    stock: row.stock_quantity ?? row.stock,
     specs: row.specs || {},
     description: row.description || '',
     images: images.length ? images : ['images/logo.svg'],
@@ -56,34 +56,26 @@ export function productFrom(row) {
 }
 
 export async function listing(params, { featured = false, signal } = {}) {
-  const route = featured ? 'products/featured' : 'products'
-  const { data, meta } = await api(route + '?' + new URLSearchParams(params), { signal })
-  return { products: data.map(productFrom), ...meta.pagination }
+  const query = new URLSearchParams(params)
+  if (featured) query.set('featured', 'true')
+  const { items, meta } = await api('products?' + query, { signal })
+  return { products: items.map(productFrom), total: meta.total_items, pageCount: meta.total_pages }
 }
 
 export async function byIds(ids) {
   const products = []
   for (let i = 0; i < ids.length; i += 20) {
-    const params = { pageSize: 20 }
-    ids.slice(i, i + 20).forEach((id, index) => {
-      params['filters[sku][$in][' + index + ']'] = skuFor(id)
-    })
-    products.push(...(await listing(params)).products)
+    const sku = ids
+      .slice(i, i + 20)
+      .map(skuFor)
+      .join(',')
+    products.push(...(await listing({ sku, limit: 20 })).products)
   }
   return products
 }
 
-export async function labels(type) {
-  const all = []
-  let page = 1
-  while (true) {
-    const { data, meta } = await api(
-      type + '?sort=name:asc&pagination[pageSize]=100&pagination[page]=' + page,
-    )
-    all.push(...data)
-    if (page >= meta.pagination.pageCount) return all
-    page++
-  }
+export function labels(type) {
+  return api(type)
 }
 
 export function escapeHtml(value) {

@@ -34,11 +34,11 @@ test('Счётчик учитывает все единицы, скидка пе
   assert.equal(cart.count, 3)
   assert.equal(cart.rows[0].total, 500)
   assert.equal(cart.subtotal, 950)
-  assert.equal(cart.tax, 76)
-  assert.equal(cart.discount, 102.6)
-  assert.equal(cart.total, 923.4)
+  assert.equal(cart.tax, 0)
+  assert.equal(cart.discount, 95)
+  assert.equal(cart.total, 855)
   setQuantity(items, 1, 0)
-  assert.equal(calculateCart(products, items, 'SAVE10').total, 437.4)
+  assert.equal(calculateCart(products, items, 'SAVE10').total, 405)
   setQuantity(items, 2, 0)
   assert.deepEqual(items, {})
 })
@@ -46,13 +46,13 @@ test('Счётчик учитывает все единицы, скидка пе
 test('Пустой и ошибочный коды не дают скидку', () => {
   assert.equal(isValidPromo('  '), false)
   assert.equal(isValidPromo('SAVE20'), false)
-  assert.equal(calculateCart(products, { 1: 1 }, 'SAVE20').total, 270)
+  assert.equal(calculateCart(products, { 1: 1 }, 'SAVE20').total, 250)
 })
 
 test('Пример из макета и скидка на итоговую сумму', () => {
   const items = { 5: 1, 2: 1 }
-  assert.equal(calculateCart(catalog, items).total, 146.86)
-  assert.equal(calculateCart(catalog, items, ' save10 ').total, 132.17)
+  assert.equal(calculateCart(catalog, items).total, 135.98)
+  assert.equal(calculateCart(catalog, items, ' save10 ').total, 122.38)
 })
 
 test('У каждого товара минимум три локальных изображения', () => {

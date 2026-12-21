@@ -3,7 +3,7 @@ import globals from 'globals'
 
 export default [
   {
-    ignores: ['backend/.strapi/**', 'backend/build/**', 'backend/dist/**', 'backend/public/**'],
+    ignores: ['backend/.*/**', 'backend/build/**', 'backend/dist/**', 'backend/public/**'],
   },
   js.configs.recommended,
   {
@@ -11,11 +11,11 @@ export default [
     languageOptions: { globals: globals.browser },
   },
   {
-    files: ['backend/**/*.js'],
+    files: ['backend/**/*.js','backend/**/*.cjs'],
     languageOptions: { sourceType: 'commonjs', globals: globals.node },
   },
   {
-    files: ['tests/**/*.js'],
+    files: ['tests/**/*.js','scripts/**/*.js'],
     languageOptions: { globals: globals.nodeBuiltin },
   },
 ]
