@@ -48,7 +48,7 @@ docker compose up --build
 
 1. Свяжите проект с Neon через CLI. Конфигурация лежит в [neon.ts](neon.ts). CLI сохраняет в `.env.local` переменные DATABASE_URL, DATABASE_URL_UNPOOLED, NEON_BRANCH, NEON_BRANCH_ID и NEON_FUNCTION_HOST_SUFFIX. Приложению нужна только DATABASE_URL. Для отдельного импорта на машине разработчика нужны `npm --prefix backend ci` и `npm --prefix backend run build`.
 2. В локальном файле `.env.cloud` задайте CLOUDINARY_URL. Команда `npm run cloud:seed` применит миграции, загрузит фотографии в папку buildmart и сохранит URL в Neon. Повторный запуск после успешной загрузки пропускает импорт. Для уже работающего API после отдельного импорта перезапустите приложение, чтобы обновить кэш.
-3. [Render Blueprint](render.yaml) задаёт сборку из Dockerfile ветки develop и бесплатный Render Key Value. Укажите DATABASE_URL из Neon, CLOUDINARY_URL и отдельные ADMIN_EMAIL и ADMIN_PASSWORD для облака. JWT_SECRET генерируется автоматически. При первом запуске можно выполнить импорт прямо на Render. Локальная схема использует Redis, Render Key Value предоставляет совместимый интерфейс.
+3. [Render Blueprint](render.yaml) задаёт сборку из Dockerfile ветки develop и бесплатный Render Key Value. Укажите DATABASE_URL из Neon и отдельные ADMIN_EMAIL и ADMIN_PASSWORD для облака. JWT_SECRET генерируется автоматически. Импорт выполняется до деплоя, поэтому для раздачи фотографий серверу достаточно публичных URL. Локальная схема использует Redis, Render Key Value предоставляет совместимый интерфейс.
 4. Проверьте адрес сервиса, пути `/docs`, `/api/products` и загрузку картинок с Cloudinary. Автодеплой отключён. Не публикуйте файлы с паролями и вывод docker compose config.
 
 ## Проверки
