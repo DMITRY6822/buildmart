@@ -13,9 +13,8 @@ const receipt = {
     { name: 'Wood', sku: 'BM-002', quantity: 1, priceCents: 8999, lineTotalCents: 8999 },
   ],
   subtotalCents: 13598,
-  taxCents: 1088,
-  discountCents: 1469,
-  totalCents: 13217,
+  discountCents: 1360,
+  totalCents: 12238,
 }
 
 test('История запрашивается для текущего аккаунта, пустая страница допустима', async () => {
@@ -40,10 +39,9 @@ test('Заказ показывает исходные цены, скидку, �
     '1 × $45.99',
     '1 × $89.99',
     '$135.98',
-    '$10.88',
     'SAVE10',
-    '−$14.69',
-    '$132.17',
+    '−$13.60',
+    '$122.38',
     '12 Example St',
     'Shipped',
   ]) {

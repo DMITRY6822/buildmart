@@ -1,4 +1,4 @@
-import { listing, labels, escapeHtml as html, retry, skuFor, idFor } from './api.js'
+import { listing, escapeHtml as html, retry, skuFor, idFor } from './api.js'
 import { addProduct } from './store.js'
 import { icon } from './icons.js'
 import { buttonLabel, money, rating } from './layout.js'
@@ -30,32 +30,10 @@ function card(product) {
 }
 
 const pages = document.querySelector('#pages')
-const tag = document.querySelector('#tag')
 const featured = document.querySelector('#featured')
 const count = document.querySelector('#count')
-const sortFields = {
-  'name-asc': 'name:asc',
-  'name-desc': 'name:desc',
-  'price-asc': 'priceCents:asc',
-  'price-desc': 'priceCents:desc',
-  rating: 'rating:desc',
-}
 let controller
 let timer
-
-async function loadTags() {
-  try {
-    const tags = await labels('tags')
-    for (const item of tags) tag.add(new Option(item.name, item.slug))
-  } catch {
-    tag.options[0].text = 'Retry loading tags'
-    tag.onfocus = () => {
-      tag.onfocus = null
-      tag.options[0].text = 'All tags'
-      loadTags()
-    }
-  }
-}
 
 async function render(page = 1) {
   clearTimeout(timer)
@@ -63,14 +41,15 @@ async function render(page = 1) {
   controller = new AbortController()
   const { signal } = controller
   const checked = form.querySelector('.checks input:checked')
-  const query = { page, pageSize: 6 }
-  if (search.value.trim()) query.q = search.value.trim()
+  const query = { page, limit: 6 }
+  if (search.value.trim()) query.search = search.value.trim()
   if (category) query.category = category
-  if (min.valueAsNumber) query.minPriceCents = min.valueAsNumber * 100
-  if (max.value !== max.max) query.maxPriceCents = max.valueAsNumber * 100
-  if (checked) query.minRating = checked.value
-  if (tag.value) query.tag = tag.value
-  if (sort.value) query.sort = sortFields[sort.value] + ',sku:asc'
+  if (min.valueAsNumber) query.min_price = min.valueAsNumber
+  if (max.value !== max.max) query.max_price = max.valueAsNumber
+  if (checked) query.min_rating = checked.value
+  if (document.querySelector('#tag').value) query.featured = document.querySelector('#tag').value
+  if (sort.value === 'rating') query.top_rated = 'true'
+  else if (sort.value) [query.sort_by, query.order] = sort.value.split('-')
 
   categoryButton.hidden = !category
   categoryButton.textContent = (category || '') + ' ×'
@@ -171,14 +150,18 @@ search.form.onsubmit = (event) => {
   render()
 }
 sort.onchange = () => render()
-grid.onclick = (event) => {
+grid.onclick = async (event) => {
   const button = event.target.closest('button[data-id]')
   if (!button) return
   const id = idFor(skuFor(button.dataset.id))
-  addProduct(id)
+  await addProduct(id)
   button.innerHTML = buttonLabel(id)
 }
+window.addEventListener('cartchange', () => {
+  for (const button of grid.querySelectorAll('button[data-id]:enabled'))
+    button.innerHTML = buttonLabel(button.dataset.id)
+})
 toggleFilters(true)
 updateRange()
-loadTags()
+
 render()
