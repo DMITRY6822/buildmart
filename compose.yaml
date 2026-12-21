@@ -1,0 +1,22 @@
+name: buildmart
+services:
+  backend:
+    image: ${BUILDMART_PREFIX:-}buildmart-backend:${BUILDMART_TAG:-local}
+    init: true
+    ports:
+      - "127.0.0.1:1337:1337"
+    volumes:
+      - data:/app/backend/.tmp
+      - uploads:/app/backend/public/uploads
+
+  storefront:
+    image: ${BUILDMART_PREFIX:-}buildmart-storefront:${BUILDMART_TAG:-local}
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8127:80"
+
+volumes:
+  data:
+  uploads:

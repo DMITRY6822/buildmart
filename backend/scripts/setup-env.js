@@ -2,12 +2,12 @@ const { randomBytes } = require('node:crypto')
 const { existsSync, readFileSync, writeFileSync } = require('node:fs')
 const path = require('node:path')
 
-const target = path.resolve(__dirname, '../.env')
+const target = process.env.ENV_PATH || path.resolve(__dirname, '../.env')
 
 if (existsSync(target)) {
   process.stdout.write('Файл .env уже существует. Настройки сохранены.\n')
 } else {
-  const template = readFileSync(target + '.example', 'utf8')
+  const template = readFileSync(path.resolve(__dirname, '../.env.example'), 'utf8')
   const settings = template.replace(/^([A-Z_]+)=$/gm, (_, name) => {
     const count = name === 'APP_KEYS' ? 4 : 1
     const keys = Array.from({ length: count }, () => randomBytes(32).toString('base64'))

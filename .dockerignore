@@ -1,0 +1,16 @@
+**
+!backend/.env.example
+!backend/package.json
+!backend/package-lock.json
+!backend/favicon.png
+!backend/config/**
+!backend/database/migrations/**
+!backend/public/robots.txt
+!backend/scripts/**
+!backend/src/**
+!storefront/**
+**/node_modules
+**/.env
+**/*.db*
+**/*.sqlite*
+**/.git
