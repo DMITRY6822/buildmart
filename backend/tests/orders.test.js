@@ -110,12 +110,9 @@ test('orders', async (t) => {
       },
     })
     try {
-      await assert.rejects(
-        app
-          .service('api::order.order')
-          .place(buyer.user, { ...payload, quoteId: fresh.quoteId }, randomUUID()),
-        /test insertion failure/,
-      )
+      const response = await place({ ...payload, quoteId: fresh.quoteId }, randomUUID(), 500)
+      assert.equal(response.error.status, 500)
+      assert.doesNotMatch(response.error.message, /test insertion failure/)
     } finally {
       unsubscribe()
     }
