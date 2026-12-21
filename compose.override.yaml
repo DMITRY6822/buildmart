@@ -1,0 +1,12 @@
+# Loaded by Compose in a source checkout. Release bundles use only compose.yaml.
+services:
+  backend:
+    build:
+      context: .
+      target: backend
+    pull_policy: build
+  storefront:
+    build:
+      context: .
+      target: storefront
+    pull_policy: build

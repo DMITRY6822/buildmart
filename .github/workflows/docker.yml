@@ -1,0 +1,40 @@
+name: BuildMart Docker
+
+on:
+  push:
+    branches: [dev, main]
+    tags: ['docker-v*']
+    paths:
+      - 'storefront/**'
+      - 'backend/**'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'compose*.yaml'
+      - 'docker/**'
+      - 'tests/docker-smoke.js'
+      - '.github/workflows/docker.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build storefront and Strapi
+        run: docker compose build
+      - name: Start the images without the source tree
+        run: docker compose -f compose.yaml up -d --no-build --pull never --wait --wait-timeout 180
+      - name: Buy two products and verify persistence after container replacement
+        run: node tests/docker-smoke.js
+      - name: Diagnose startup
+        if: failure()
+        run: docker compose -f compose.yaml logs --tail 80
+      - name: Stop the test stack
+        if: always()
+        run: docker compose -f compose.yaml down
