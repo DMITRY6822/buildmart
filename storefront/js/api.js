@@ -1,8 +1,9 @@
 export const origin = 'http://127.0.0.1:1337'
 
-export async function api(route, { body, token, signal } = {}) {
+export async function api(route, { body, token, signal, idempotencyKey } = {}) {
   const headers = {}
   if (token) headers.Authorization = 'Bearer ' + token
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
   if (body) headers['Content-Type'] = 'application/json'
   const timeout = AbortSignal.timeout(12000)
   const response = await fetch(origin + '/api/' + route, {
@@ -15,6 +16,8 @@ export async function api(route, { body, token, signal } = {}) {
   if (!response.ok) {
     const error = new Error('Request failed')
     error.status = response.status
+    const payload = await response.json().catch(() => null)
+    error.details = payload?.error?.details
     throw error
   }
   return response.json()

@@ -107,7 +107,6 @@ const info = {
   'Privacy Policy':
     'Your cart and promo code are saved in this browser. Account details are sent to the store server when you sign in or register.',
   Newsletter: 'Subscriptions are unavailable in this demo. Your email has not been saved.',
-  Checkout: 'Checkout is unavailable in this demo. Your cart is saved and no order has been placed.',
 }
 
 function showInfo(title) {
@@ -122,7 +121,7 @@ const menuToggle = document.querySelector('#menu-toggle')
 const search = document.querySelector('.search')
 const searchToggle = document.querySelector('#search-toggle')
 const categoryMenu = document.querySelector('#categories')
-setupAccount()
+export const account = setupAccount()
 async function loadCategories() {
   const menu = categoryMenu.querySelector('div')
   menu.textContent = 'Loading…'

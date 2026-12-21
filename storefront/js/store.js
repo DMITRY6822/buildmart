@@ -1,5 +1,5 @@
 import { skuFor, idFor } from './api.js'
-import { calculateCart, isValidPromo, setQuantity } from './shop.js'
+import { setQuantity } from './shop.js'
 
 const key = 'buildmart_cart'
 const items = Object.create(null)
@@ -14,7 +14,7 @@ function load() {
         items[idFor(sku)] = quantity
       }
     }
-    promo = localStorage.getItem('buildmart_promo') || ''
+    if (cartIds().length) promo = localStorage.getItem('buildmart_promo') || ''
   } catch {
     promo = ''
   }
@@ -33,16 +33,25 @@ function save() {
   updateBadge()
 }
 
-export function cartIds() {
+function cartIds() {
   return Object.keys(items).map((key) => idFor(skuFor(key)))
 }
 
-export function getCart(products) {
-  return calculateCart(products, items, promo)
+export function cartItems() {
+  return cartIds().map((id) => ({ sku: skuFor(id), quantity: items[id] }))
+}
+
+export function savedPromo() {
+  return promo
 }
 
 export function changeQuantity(id, quantity) {
   setQuantity(items, id, quantity)
+  save()
+}
+
+export function clearCart() {
+  for (const id of cartIds()) delete items[id]
   save()
 }
 
@@ -54,11 +63,10 @@ export function addProduct(id, amount = 1) {
   changeQuantity(id, (items[id] || 0) + amount)
 }
 
-export function applyPromo(code) {
-  if (!isValidPromo(code)) return false
-  promo = 'SAVE10'
+export function rememberPromo(code) {
+  if (promo === code) return
+  promo = code
   save()
-  return true
 }
 
 export function updateBadge() {
