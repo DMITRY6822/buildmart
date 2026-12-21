@@ -32,7 +32,7 @@ async function image(app, relative) {
 async function demoUser(app, username, type, onCreate) {
   const email = username + '@example.test'
   const role = await app.db.query('plugin::users-permissions.role').findOne({ where: { type } })
-  if (!role) throw new Error('Missing role: ' + type + '. Install stage 05 first.')
+  if (!role) throw new Error('Missing role: ' + type + '. Check the Strapi role setup.')
   const existing = await app.db.query('plugin::users-permissions.user').findOne({
     where: { $or: [{ email }, { username }] },
     populate: ['role'],
