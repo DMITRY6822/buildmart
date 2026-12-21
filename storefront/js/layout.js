@@ -1,6 +1,6 @@
 import { labels, retry } from './api.js'
 import { setupAccount } from './account.js'
-import { updateBadge, inCart } from './store.js'
+import { updateBadge, inCart, connectCart } from './store.js'
 import { icon } from './icons.js'
 
 export const money = (value) => '$' + value.toFixed(2)
@@ -105,7 +105,7 @@ const info = {
   FAQs: 'To change quantities, use the + and − controls in your cart. Enter a promo code below your items and select Apply.',
   'Shipping & Tracking': 'Estimated delivery takes 3–5 business days. Tracking is unavailable in this demo.',
   'Privacy Policy':
-    'Your cart and promo code are saved in this browser. Account details are sent to the store server when you sign in or register.',
+    'Your cart and discounts are linked to your account. Account details are sent to the store server when you sign in or register.',
   Newsletter: 'Subscriptions are unavailable in this demo. Your email has not been saved.',
 }
 
@@ -122,6 +122,7 @@ const search = document.querySelector('.search')
 const searchToggle = document.querySelector('#search-toggle')
 const categoryMenu = document.querySelector('#categories')
 export const account = setupAccount()
+connectCart(account)
 async function loadCategories() {
   const menu = categoryMenu.querySelector('div')
   menu.textContent = 'Loading…'

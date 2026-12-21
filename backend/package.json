@@ -1,30 +1,31 @@
 {
-  "name": "buildmart-backend",
-  "version": "0.1.0",
+  "name": "buildmart-api",
+  "version": "2.0.0",
   "private": true,
-  "type": "commonjs",
   "scripts": {
-    "setup": "node scripts/setup-env.js",
-    "seed": "node --env-file=.env scripts/seed.js",
-    "develop": "strapi develop --no-open",
-    "build": "strapi build",
-    "start": "strapi start",
-    "test": "node --env-file=.env --test tests/*.test.js",
-    "strapi": "strapi"
+    "build": "tsc",
+    "start": "node dist/main.js",
+    "test": "node --test tests/*.test.cjs"
   },
   "dependencies": {
-    "@sindresorhus/slugify": "1.1.0",
-    "@strapi/plugin-users-permissions": "5.67.0",
-    "@strapi/strapi": "5.67.0",
-    "@strapi/utils": "5.67.0",
-    "better-sqlite3": "12.11.1",
-    "react": "^18.0.0",
-    "react-dom": "^18.0.0",
-    "react-router-dom": "^6.30.3",
-    "styled-components": "^6.0.0"
+    "@nestjs/common": "^11",
+    "@nestjs/core": "^11",
+    "@nestjs/jwt": "^11",
+    "@nestjs/platform-express": "^11",
+    "@nestjs/swagger": "^11",
+    "@nestjs/typeorm": "^11",
+    "bcryptjs": "^3",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.2",
+    "cloudinary": "^2",
+    "ioredis": "^5",
+    "pg": "^8",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7",
+    "typeorm": "^0.3.27"
   },
-  "engines": {
-    "node": ">=22.0.0 <=26.x.x",
-    "npm": ">=6.0.0"
+  "devDependencies": {
+    "@types/node": "^24",
+    "typescript": "^5.9"
   }
 }

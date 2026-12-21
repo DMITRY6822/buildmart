@@ -51,7 +51,6 @@ export function orderCard(order, open = false) {
         </section>
         <dl>
           <dt>Subtotal</dt><dd>${money(order.subtotalCents)}</dd>
-          <dt>Tax</dt><dd>${money(order.taxCents)}</dd>
           ${promoCode ? `<dt class="discount">${html(promoCode)}</dt><dd class="discount">−${money(discountCents)}</dd>` : ''}
           <dt>Total</dt><dd>${total}</dd>
         </dl>

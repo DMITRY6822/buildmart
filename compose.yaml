@@ -1,22 +1,30 @@
-name: buildmart
+name: buildmart-v2
 services:
-  backend:
-    image: ${BUILDMART_PREFIX:-}buildmart-backend:${BUILDMART_TAG:-local}
-    init: true
-    ports:
-      - "127.0.0.1:1337:1337"
-    volumes:
-      - data:/app/backend/.tmp
-      - uploads:/app/backend/public/uploads
-
-  storefront:
-    image: ${BUILDMART_PREFIX:-}buildmart-storefront:${BUILDMART_TAG:-local}
+  app:
+    build: .
+    ports: ["127.0.0.1:8130:3000"]
+    env_file: .env
     depends_on:
-      backend:
-        condition: service_healthy
-    ports:
-      - "127.0.0.1:8127:80"
-
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: buildmart
+      POSTGRES_DB: buildmart
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run npm run setup}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U buildmart"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
 volumes:
-  data:
-  uploads:
+  pgdata:

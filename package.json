@@ -3,12 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "python -m http.server 8127 --bind 127.0.0.1 --directory storefront",
+    "cloud:seed":"node --env-file=.env.local --env-file=.env.cloud backend/dist/database.js --upload",
+    "setup": "node scripts/setup.js",
+    "start": "docker compose up --build",
     "test": "node --test tests/*.test.js",
-    "test:mobile": "cd backend && node --env-file=.env --test tests/mobile.js",
-    "lint": "eslint storefront/js tests backend/config backend/src backend/scripts backend/tests eslint.config.js",
-    "format": "prettier --write \"{backend/config,backend/scripts,backend/src,backend/tests,storefront/js,tests}/**/*.js\" eslint.config.js",
-    "format:check": "prettier --check \"{backend/config,backend/scripts,backend/src,backend/tests,storefront/js,tests}/**/*.js\" eslint.config.js"
+    "test:api": "node --env-file=.env --test backend/tests/*.test.cjs",
+    "test:mobile": "node tests/mobile.js",
+    "lint": "eslint storefront/js tests backend/tests scripts eslint.config.js",
+    "format": "prettier --write \"{backend/src,backend/tests,storefront/js,tests,scripts}/**/*.{js,ts,cjs}\""
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -16,5 +18,9 @@
     "globals": "^17.15.0",
     "playwright-core": "1.66.1",
     "prettier": "^3.10.3"
+  },
+  "dependencies": {
+    "@neon/config": "^1.18.2",
+    "@neon/env": "^2.1.31"
   }
 }

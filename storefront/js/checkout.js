@@ -24,13 +24,11 @@ function requestKey(scope) {
 }
 
 export async function sendOrder(account, quote, address) {
-  const { quoteId, items, promoCode } = quote
+  const { quoteId } = quote
   const scope = 'buildmart_order_' + account.user.id + '_' + quoteId
   const { data } = await account.request('orders', {
     idempotencyKey: requestKey(scope),
     body: {
-      items: items.map(({ sku, quantity }) => ({ sku, quantity })),
-      promoCode,
       quoteId,
       address: address.trim(),
     },

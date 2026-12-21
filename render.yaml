@@ -1,0 +1,35 @@
+services:
+  - type: keyvalue
+    name: buildmart-cache
+    plan: free
+    region: frankfurt
+    ipAllowList: []
+  - type: web
+    name: buildmart-v2
+    runtime: docker
+    branch: develop
+    region: frankfurt
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/products?limit=1
+    autoDeployTrigger: off
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: buildmart-cache
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: CLOUDINARY_URL
+        sync: false
+      - key: UPLOAD_ON_START
+        value: "true"
+      - key: CACHE_TTL
+        value: "90"

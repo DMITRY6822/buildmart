@@ -40,7 +40,7 @@ export function calculateCart(products, items, promo = '') {
     })
   const count = rows.reduce((sum, row) => sum + row.quantity, 0)
   const subtotal = rows.reduce((sum, row) => sum + Math.round(row.total * 100), 0)
-  const tax = Math.round(subtotal * 0.08)
+  const tax = 0
   const discount = isValidPromo(promo) ? Math.round((subtotal + tax) / 10) : 0
   return {
     rows,

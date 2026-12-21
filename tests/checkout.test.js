@@ -10,7 +10,7 @@ const quote = {
   totalCents: 4470,
 }
 
-test('Оформление отправляет только адрес, позиции, промокод и подтверждённый расчёт', async (t) => {
+test('Оформление отправляет только адрес и подтверждённый расчёт', async (t) => {
   const account = { user: { id: 1 }, request: (route, options) => api(route, { ...options, token: 'test' }) }
   const receipt = { documentId: 'order-1', totalCents: 4470 }
   t.mock.method(globalThis, 'fetch', async (url, options) => {
@@ -20,8 +20,6 @@ test('Оформление отправляет только адрес, поз�
     assert.ok(options.headers['Idempotency-Key'])
     assert.deepEqual(JSON.parse(options.body), {
       address: 'Example St',
-      items: [{ sku: 'BM-005', quantity: 1 }],
-      promoCode: 'SAVE10',
       quoteId: quote.quoteId,
     })
     return Response.json({ data: receipt }, { status: 201 })
