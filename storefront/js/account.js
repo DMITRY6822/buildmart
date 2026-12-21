@@ -26,6 +26,24 @@ export function setupAccount() {
   let registering = false
   let session
   let pending = false
+  const changes = new EventTarget()
+  const tabs = typeof BroadcastChannel === 'function' ? new BroadcastChannel('buildmart_auth') : null
+  let generation = 0
+
+  function changed(broadcast = false) {
+    generation++
+    remember(Boolean(session))
+    display()
+    changes.dispatchEvent(new Event('change'))
+    if (broadcast) tabs?.postMessage('changed')
+  }
+
+  // A different tab may have replaced the shared refresh cookie.
+  tabs?.addEventListener('message', () => {
+    session = null
+    dialog.close()
+    changed()
+  })
 
   function remember(active) {
     try {
@@ -58,6 +76,30 @@ export function setupAccount() {
     const { jwt } = await api('auth/refresh', { body: { refreshToken } })
     const user = await api('users/me', { token: jwt })
     return { jwt, user }
+  }
+  async function request(route, options = {}) {
+    const active = session
+    const expired = () => Object.assign(new Error('Please sign in again'), { status: 401 })
+    if (!active) throw expired()
+    try {
+      return await api(route, { ...options, token: active.jwt })
+    } catch (error) {
+      if (error.status !== 401 || active !== session || options.signal?.aborted) throw error
+    }
+    let fresh
+    try {
+      fresh = await refresh()
+    } catch (error) {
+      if (![400, 401, 403].includes(error.status)) throw error
+    }
+    if (session !== active) throw expired()
+    if (fresh?.user.id !== active.user.id) {
+      session = null
+      changed()
+      throw expired()
+    }
+    session = fresh
+    return api(route, { ...options, token: fresh.jwt })
   }
   trigger.onclick = () => {
     registering = false
@@ -115,7 +157,7 @@ export function setupAccount() {
           session = result
         }
       }
-      remember(Boolean(session))
+      changed(true)
       dialog.close()
     } catch (error) {
       message.textContent =
@@ -131,10 +173,12 @@ export function setupAccount() {
   }
 
   async function restore() {
+    const started = generation
     pending = true
     display()
     try {
-      session = await refresh()
+      const restored = await refresh()
+      if (started === generation) session = restored
     } catch (error) {
       if ([400, 401, 403].includes(error.status)) remember(false)
       else message.textContent = 'Session unavailable. Please sign in again.'
@@ -144,9 +188,29 @@ export function setupAccount() {
     }
   }
   display()
+  let ready = Promise.resolve()
   try {
-    if (sessionStorage.getItem('buildmart_signed_in')) restore()
+    if (sessionStorage.getItem('buildmart_signed_in')) ready = restore()
   } catch {
     remember(false)
+  }
+  return {
+    ready,
+    request,
+    get user() {
+      return session?.user
+    },
+    onChange(listener) {
+      changes.addEventListener('change', listener)
+    },
+    async requireUser() {
+      await ready
+      if (!session) {
+        trigger.click()
+        if (dialog.open)
+          await new Promise((resolve) => dialog.addEventListener('close', resolve, { once: true }))
+      }
+      return session?.user
+    },
   }
 }
