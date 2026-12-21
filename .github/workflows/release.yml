@@ -1,0 +1,61 @@
+name: BuildMart Docker release
+on:
+  push:
+    tags: ['docker-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: startsWith(github.ref, 'refs/tags/docker-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build the release image
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^docker-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          npm ci
+          npm run setup
+          docker build -t buildmart-v2:offline .
+          docker pull postgres:16-alpine
+          docker pull redis:7-alpine
+      - name: Package clean sources and offline images
+        run: |
+          mkdir -p package/BuildMart
+          git archive HEAD | tar -x -C package/BuildMart
+          cd package/BuildMart
+          test ! -f .env
+          printf 'services:\n  app:\n    image: buildmart-v2:offline\n' > compose.override.yaml
+          docker save -o images.tar buildmart-v2:offline postgres:16-alpine redis:7-alpine
+          cd ..
+          zip -q -1 -r BuildMart-Docker-linux-amd64.zip BuildMart
+          unzip -tq BuildMart-Docker-linux-amd64.zip
+          sha256sum BuildMart-Docker-linux-amd64.zip > BuildMart-Docker-linux-amd64.zip.sha256
+      - name: Check offline startup and purchase
+        working-directory: package/BuildMart
+        run: |
+          docker load --input images.tar
+          docker run --rm --pull never --mount "type=bind,source=$PWD,target=/project" -w /project --user "$(id -u):$(id -g)" buildmart-v2:offline node scripts/setup.js
+          docker compose up -d --no-build --pull never --wait --wait-timeout 180
+          curl -fsS http://127.0.0.1:8130/docs-json > /dev/null
+          npm run test:api
+          npm run test:mobile
+          docker compose down
+      - name: Publish the verified Docker bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest \
+            --title "BuildMart · Вариант 2 · $GITHUB_REF_NAME" \
+            --notes-file docs/release.md \
+            package/*.zip package/*.sha256 Dockerfile compose.yaml

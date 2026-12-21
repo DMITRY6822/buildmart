@@ -7,7 +7,7 @@ services:
   - type: web
     name: buildmart-v2
     runtime: docker
-    branch: develop
+    branch: main
     region: frankfurt
     plan: free
     dockerfilePath: ./Dockerfile

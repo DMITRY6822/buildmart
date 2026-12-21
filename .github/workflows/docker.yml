@@ -1,7 +1,7 @@
 name: BuildMart v2
 on:
   push:
-    branches: [develop, 'feature/**']
+    branches: [main, develop, 'feature/**']
   pull_request:
 permissions:
   contents: read
