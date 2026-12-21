@@ -1,0 +1,89 @@
+name: BuildMart Docker
+
+on:
+  push:
+    branches: [dev, main]
+    tags: ['docker-v*']
+    paths:
+      - 'storefront/**'
+      - 'backend/**'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'compose*.yaml'
+      - 'docker/**'
+      - 'tests/docker-smoke.js'
+      - '.github/workflows/docker.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set the image version for releases
+        if: startsWith(github.ref, 'refs/tags/docker-v')
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^docker-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "BUILDMART_TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+      - name: Build storefront and Strapi
+        run: docker compose build
+      - name: Start the images without the source tree
+        run: docker compose -f compose.yaml up -d --no-build --pull never --wait --wait-timeout 180
+      - name: Buy two products and verify persistence after container replacement
+        run: node tests/docker-smoke.js
+      - name: Diagnose startup
+        if: failure()
+        run: docker compose -f compose.yaml logs --tail 80
+      - name: Stop the test stack
+        if: always()
+        run: docker compose -f compose.yaml down
+      - name: Verify the offline bundle
+        if: success() && startsWith(github.ref, 'refs/tags/docker-v')
+        run: |
+          bash docker/bundle.sh offline
+          cd offline/BuildMart
+          docker load --input images.tar
+          docker compose up -d --no-build --pull never --wait --wait-timeout 180
+          curl --fail --silent --output /dev/null http://127.0.0.1:8127/catalog.html
+          curl --fail --silent --output /dev/null http://127.0.0.1:1337/api/products
+          docker compose down
+      - name: Release tested images and launchers on GitHub
+        if: success() && startsWith(github.ref, 'refs/tags/docker-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$BUILDMART_TAG" >/dev/null 2>&1; then
+            gh release create "$BUILDMART_TAG" --verify-tag --title "BuildMart $BUILDMART_TAG" \
+              --notes-file docker/release.md offline/*.zip offline/*.sha256
+          fi
+      - name: Publish versioned images to Docker Hub when configured
+        if: success() && startsWith(github.ref, 'refs/tags/docker-v')
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [[ -z "$DOCKERHUB_USERNAME" || -z "$DOCKERHUB_TOKEN" ]]; then
+            echo "::notice::Docker Hub is not configured. Only the GitHub download is available."
+            exit 0
+          fi
+          printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+          trap 'docker logout >/dev/null' EXIT
+          for service in backend storefront; do
+            image="buildmart-$service:$BUILDMART_TAG"
+            docker tag "$image" "$DOCKERHUB_USERNAME/$image"
+            docker push "$DOCKERHUB_USERNAME/$image"
+          done
+          BUILDMART_PREFIX="$DOCKERHUB_USERNAME/" bash docker/bundle.sh hub
+      - name: Check anonymous pulls and attach the Docker Hub launcher
+        if: success() && startsWith(github.ref, 'refs/tags/docker-v') && hashFiles('hub/*.zip') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          docker compose -f hub/BuildMart/compose.yaml pull
+          gh release upload "$BUILDMART_TAG" hub/*.zip hub/*.sha256 hub/BuildMart/compose.yaml
