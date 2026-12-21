@@ -40,6 +40,6 @@ footer{border-top:2px solid #142d40;padding-top:10px;margin-top:15px;font-size:1
 <li><b>Проверить права.</b> Создание товара покупателем даст 403. Войти как admin, заменить токен. Создать тестовый товар с тремя URL, изменить цену через PATCH, удалить через <code>DELETE /api/products/{id}</code>. Ответ 204. При следующем запросе каталога будет MISS.</li>
 </ol>
 <aside><b>Почему это работает?</b> Корзина связана с пользователем через user_id. Цены сервер берёт из БД. ON DELETE CASCADE удаляет позиции удалённого товара. История сохраняет цены покупки. После записи меняется версия ключей Redis, старые записи исчезают по TTL.</aside>
-<p><b>Облако.</b> Neon — PostgreSQL. Cloudinary — фотографии. Render — Docker. Демонстрировать фактические адреса из панели и API. Не показывать секреты из .env.</p>
+<p><b>Облако.</b> Neon — шесть товаров. Cloudinary — 18 фото. Render запросил платёжные данные, публичного деплоя нет. Показ через локальный Docker. Не показывать секреты из .env.</p>
 <footer><a href="http://127.0.0.1:8130/catalog.html">Витрина</a><a href="http://127.0.0.1:8130/docs">Swagger</a><a href="https://github.com/DMITRY6822/buildmart/blob/develop/docs/defense.md">Подробный разбор</a><span>401 — нет входа · 403 — нет прав · 409 — конфликт</span></footer>
 </main></body></html>
