@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Product — BuildMart</title>
+  <link rel="icon" href="images/logo.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/product.css">
+  <script type="module" src="js/product.js"></script>
+</head>
+<body>
+  <header></header>
+  <main class="container">
+    <div class="breadcrumbs"><a href="catalog.html">Products</a> / <span id="name"></span></div>
+    <div class="details">
+      <section aria-label="Product images">
+        <div class="gallery">
+          <div id="slides"></div>
+          <button id="prev" aria-label="Previous image"></button>
+          <button id="next" aria-label="Next image"></button>
+        </div>
+        <div id="thumbs"></div>
+      </section>
+      <section>
+        <h1></h1>
+        <div id="score"></div>
+        <p class="price"><strong id="price"></strong> /unit</p>
+        <div id="benefits"></div>
+        <label for="quantity">Quantity</label>
+        <div class="quantity">
+          <button id="decrease" class="outline" aria-label="Decrease quantity">−</button>
+          <input type="number" min="1" max="999" id="quantity" value="1">
+          <button id="increase" class="outline" aria-label="Increase quantity">+</button>
+        </div>
+        <button id="add" class="primary"></button>
+        <button id="buy" class="accent">Buy Now</button>
+        <h2>Description</h2>
+        <p id="description"></p>
+        <div class="panel specs">
+          <button id="expand" aria-expanded="false" aria-controls="specifications">Technical Specifications</button>
+          <div id="specifications" inert><dl></dl></div>
+        </div>
+      </section>
+    </div>
+    <section class="related">
+      <h2>Related Products</h2>
+      <div class="grid"></div>
+    </section>
+  </main>
+  <footer></footer>
+</body>
+</html>
