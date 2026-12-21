@@ -11,8 +11,8 @@ services:
     region: frankfurt
     plan: free
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /api/products?limit=1
-    autoDeployTrigger: off
+    healthCheckPath: /api/products
+    autoDeployTrigger: "off"
     envVars:
       - key: DATABASE_URL
         sync: false
@@ -27,9 +27,7 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
-      - key: CLOUDINARY_URL
-        sync: false
       - key: UPLOAD_ON_START
-        value: "true"
+        value: "false"
       - key: CACHE_TTL
         value: "90"
