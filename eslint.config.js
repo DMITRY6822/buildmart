@@ -11,11 +11,11 @@ export default [
     languageOptions: { globals: globals.browser },
   },
   {
-    files: ['backend/**/*.js'],
+    files: ['backend/**/*.js','backend/**/*.cjs'],
     languageOptions: { sourceType: 'commonjs', globals: globals.node },
   },
   {
-    files: ['tests/**/*.js'],
+    files: ['tests/**/*.js','scripts/**/*.js'],
     languageOptions: { globals: globals.nodeBuiltin },
   },
 ]

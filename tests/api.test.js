@@ -32,13 +32,11 @@ test('Позиции корзины загружаются по артикула
   const batches = []
   t.mock.method(globalThis, 'fetch', async (url) => {
     const params = new URL(url).searchParams
-    const skus = Array.from(params)
-      .filter(([key]) => key.startsWith('filters[sku][$in]'))
-      .map(([, sku]) => sku)
+    const skus = params.get('sku').split(',')
     batches.push(skus)
     return Response.json({
-      data: skus.map((sku) => ({ sku, priceCents: 89 })),
-      meta: { pagination: { total: skus.length } },
+      items: skus.map((sku) => ({ sku, priceCents: 89 })),
+      meta: { total_items: skus.length },
     })
   })
   const ids = Array.from({ length: 21 }, (_, i) => i + 1)

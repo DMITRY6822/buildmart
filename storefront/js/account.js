@@ -30,10 +30,8 @@ export function setupAccount() {
   let pending = false
   const changes = new EventTarget()
   const tabs = typeof BroadcastChannel === 'function' ? new BroadcastChannel('buildmart_auth') : null
-  let generation = 0
 
   function changed(broadcast = false) {
-    generation++
     remember(Boolean(session))
     display()
     changes.dispatchEvent(new Event('change'))
@@ -49,8 +47,8 @@ export function setupAccount() {
 
   function remember(active) {
     try {
-      if (active) sessionStorage.setItem('buildmart_signed_in', '1')
-      else sessionStorage.removeItem('buildmart_signed_in')
+      if (active) sessionStorage.setItem('buildmart_token', session.access_token)
+      else sessionStorage.removeItem('buildmart_token')
     } catch {
       document.querySelector('#storage-warning').hidden = false
     }
@@ -76,34 +74,18 @@ export function setupAccount() {
     }
     form.elements.password.autocomplete = registering ? 'new-password' : 'current-password'
   }
-  async function refresh(refreshToken) {
-    const { jwt } = await api('auth/refresh', { body: { refreshToken } })
-    const user = await api('users/me', { token: jwt })
-    return { jwt, user }
-  }
   async function request(route, options = {}) {
     const active = session
-    const expired = () => Object.assign(new Error('Please sign in again'), { status: 401 })
-    if (!active) throw expired()
+    if (!active) throw Object.assign(new Error('Please sign in'), { status: 401 })
     try {
-      return await api(route, { ...options, token: active.jwt })
-    } catch (error) {
-      if (error.status !== 401 || active !== session || options.signal?.aborted) throw error
+      return await api(route, { ...options, token: active.access_token })
+    } catch (e) {
+      if (e.status === 401 && active === session) {
+        session = null
+        changed()
+      }
+      throw e
     }
-    let fresh
-    try {
-      fresh = await refresh()
-    } catch (error) {
-      if (![400, 401, 403].includes(error.status)) throw error
-    }
-    if (session !== active) throw expired()
-    if (fresh?.user.id !== active.user.id) {
-      session = null
-      changed()
-      throw expired()
-    }
-    session = fresh
-    return api(route, { ...options, token: fresh.jwt })
   }
   trigger.onclick = () => {
     registering = false
@@ -129,47 +111,19 @@ export function setupAccount() {
     message.textContent = ''
     display()
     try {
-      if (session) {
-        try {
-          await api('auth/logout', { token: session.jwt, body: {} })
-        } catch (error) {
-          if (error.status !== 401) throw error
-          try {
-            const fresh = await refresh()
-            await api('auth/logout', { token: fresh.jwt, body: {} })
-          } catch (expired) {
-            if (![400, 401, 403].includes(expired.status)) throw expired
-          }
-        }
-        session = null
-      } else {
-        const result = registering
-          ? await api('auth/local/register', { body: { email, username, password } })
-          : await api('auth/local', { body: { identifier: email, password } })
-        if (!result.jwt) {
-          message.textContent = 'Confirm your email before signing in.'
-          return
-        }
-        // Registration returns a refresh token in JSON. Exchange it once for the HttpOnly cookie.
-        if (result.refreshToken) {
-          const fresh = await refresh(result.refreshToken)
-          session =
-            fresh.user.id === result.user.id
-              ? fresh
-              : await api('auth/local', { body: { identifier: email, password } })
-        } else {
-          session = result
-        }
-      }
+      if (session) session = null
+      else
+        session = registering
+          ? await api('auth/register', { body: { email, username, password } })
+          : await api('auth/login', { body: { email, password } })
       changed(true)
       dialog.close()
     } catch (error) {
-      message.textContent =
-        error.status === 400
-          ? registering
-            ? 'Check the details or try another email.'
-            : 'Check your email and password.'
-          : 'Could not reach your account. Please try again.'
+      message.textContent = [400, 401, 409].includes(error.status)
+        ? registering
+          ? 'Check the details or try another email.'
+          : 'Check your email and password.'
+        : 'Could not reach your account. Please try again.'
     } finally {
       pending = false
       display()
@@ -177,15 +131,15 @@ export function setupAccount() {
   }
 
   async function restore() {
-    const started = generation
     pending = true
     display()
     try {
-      const restored = await refresh()
-      if (started === generation) session = restored
+      const access_token = sessionStorage.getItem('buildmart_token')
+      const user = await api('auth/me', { token: access_token })
+      session = { user, access_token }
     } catch (error) {
-      if ([400, 401, 403].includes(error.status)) remember(false)
-      else message.textContent = 'Session unavailable. Please sign in again.'
+      if (error.status === 401) remember(false)
+      else message.textContent = 'Session unavailable. Please try again.'
     } finally {
       pending = false
       display()
@@ -194,7 +148,7 @@ export function setupAccount() {
   display()
   let ready = Promise.resolve()
   try {
-    if (sessionStorage.getItem('buildmart_signed_in')) ready = restore()
+    if (sessionStorage.getItem('buildmart_token')) ready = restore()
   } catch {
     remember(false)
   }

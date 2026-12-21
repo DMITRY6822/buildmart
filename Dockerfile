@@ -1,29 +1,20 @@
-FROM nginx:stable-alpine AS storefront
-COPY storefront/ /usr/share/nginx/html/
-HEALTHCHECK --interval=5s --timeout=3s --retries=12 CMD wget -q -O /dev/null http://127.0.0.1/catalog.html || exit 1
-
-FROM node:24-bookworm-slim AS build
+FROM node:24-alpine AS deps
 WORKDIR /app/backend
-ENV STRAPI_TELEMETRY_DISABLED=true
-RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
-    && rm -rf /var/lib/apt/lists/*
 COPY backend/package*.json ./
-RUN npm ci --no-audit --no-fund
-COPY backend/ ./
-RUN NODE_OPTIONS=--max-old-space-size=4096 npm run build
+RUN npm ci --no-fund --no-audit
 
-FROM node:24-bookworm-slim AS backend
+FROM deps AS build
+COPY backend/tsconfig.json ./
+COPY backend/src ./src
+RUN npm run build && npm prune --omit=dev --no-audit --no-fund
+
+FROM node:24-alpine AS runtime
 WORKDIR /app/backend
-ENV HOST=0.0.0.0 PORT=1337 STRAPI_TELEMETRY_DISABLED=true \
-    ENV_PATH=/app/backend/.tmp/.env
+ENV NODE_ENV=production PORT=3000
 COPY --from=build /app/backend/node_modules ./node_modules
-COPY --from=build /app/backend/build ./build
-COPY backend/ ./
-COPY storefront/js/products.js /app/storefront/js/products.js
-COPY storefront/images/ /app/storefront/images/
-RUN mkdir -p .tmp public/uploads && chown node:node .tmp public/uploads
+COPY --from=build /app/backend/dist ./dist
+COPY storefront /app/storefront
 USER node
-EXPOSE 1337
-HEALTHCHECK --interval=5s --timeout=4s --start-period=60s --retries=12 \
-  CMD ["node", "-e", "fetch('http://127.0.0.1:1337/_health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-CMD ["node", "scripts/start-demo.js"]
+EXPOSE 3000
+HEALTHCHECK --interval=10s --timeout=5s --retries=10 CMD ["node","-e","fetch('http://127.0.0.1:'+process.env.PORT+'/api/products?limit=1').then(r=>process.exit(r.ok?0:1))"]
+CMD ["node","dist/main.js"]

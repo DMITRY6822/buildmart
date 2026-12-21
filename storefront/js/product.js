@@ -64,12 +64,15 @@ function setupPurchase({ id, stock }) {
     return
   }
   add.innerHTML = buttonLabel(id)
-  add.onclick = () => {
-    addProduct(id, input.valueAsNumber)
+  window.addEventListener('cartchange', () => {
+    add.innerHTML = buttonLabel(id)
+  })
+  add.onclick = async () => {
+    await addProduct(id, input.valueAsNumber)
     add.innerHTML = buttonLabel(id)
   }
-  document.querySelector('#buy').onclick = () => {
-    addProduct(id, input.valueAsNumber)
+  document.querySelector('#buy').onclick = async () => {
+    if (!(await addProduct(id, input.valueAsNumber))) return
     location.href = 'cart.html'
   }
 }
@@ -106,7 +109,7 @@ async function loadRelated(product) {
   const grid = document.querySelector('.related .grid')
   grid.textContent = 'Loading…'
   try {
-    const { products } = await listing({ pageSize: 3, 'filters[sku][$ne]': product.sku }, { featured: true })
+    const { products } = await listing({ limit: 3, exclude: product.sku }, { featured: true })
     if (!products.length) grid.parentElement.hidden = true
     grid.innerHTML = products
       .map(
@@ -132,7 +135,7 @@ async function loadProduct() {
   try {
     let product
     if (documentId) {
-      const { data } = await api('products/' + encodeURIComponent(documentId) + '?populate=*')
+      const data = await api('products/' + encodeURIComponent(documentId))
       if (data) product = productFrom(data)
     } else if (skuFor(id)) {
       ;[product] = await byIds([id])
