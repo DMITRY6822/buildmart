@@ -16,7 +16,8 @@ const cart = {
 async function request(url, status, body, headers = {}) {
   const response = await fetch(url, {
     method: body ? 'POST' : 'GET',
-    headers: { Origin: origin, 'Content-Type': 'application/json', ...headers },
+    // The test replaces both servers between requests, so never reuse a stale socket.
+    headers: { Connection: 'close', Origin: origin, 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(15000),
   })
