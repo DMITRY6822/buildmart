@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { idFor, skuFor, productFrom, byIds, origin, escapeHtml } from '../storefront/js/api.js'
 
-test('Старые числовые ссылки и произвольные артикулы однозначно соответствуют друг другу', () => {
+test('Числовые идентификаторы и произвольные артикулы преобразуются без коллизий', () => {
   for (let id = 1; id <= 6; id++) {
     assert.equal(skuFor(String(id)), 'BM-00' + id)
     assert.equal(idFor(skuFor(id)), id)

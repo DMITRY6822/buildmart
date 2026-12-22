@@ -1,4 +1,4 @@
-name: BuildMart v2
+name: BuildMart CI
 on:
   push:
     branches: [main, develop, 'feature/**']

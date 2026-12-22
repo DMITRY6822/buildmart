@@ -23,7 +23,7 @@ export async function api(route, { body, method, token, signal, idempotencyKey }
   return response.status === 204 ? null : response.json()
 }
 
-// Keep legacy numeric IDs for the original catalog. Other SKUs use their own namespace.
+// BM-001 maps to 1. Prefix other SKUs to prevent collisions with numeric IDs.
 export function idFor(sku) {
   const n = Number(sku.slice(3))
   return Number.isSafeInteger(n) && n > 0 && sku === skuFor(n) ? n : 'sku:' + sku

@@ -1,4 +1,4 @@
-BuildMart · Вариант 2
+BuildMart · Запуск магазина
 
 1. Распакуй архив целиком. Запусти Docker Desktop и дождись готовности Docker.
 2. В Windows открой Start.cmd. Если в папке есть images.tar, готовые образы

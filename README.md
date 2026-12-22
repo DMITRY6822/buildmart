@@ -1,11 +1,11 @@
-# BuildMart · Вариант 2
+# BuildMart
 
 Магазин стройматериалов на Node.js 24, TypeScript, NestJS, TypeORM, PostgreSQL 16 и Redis 7. Витрина и API работают на одном порту. [Шпаргалка для защиты](docs/defense.md) содержит карту кода и сценарий демонстрации по ТЗ.
 
 ## Скачать и запустить
 
 - **[Скачать исходники из main](https://github.com/DMITRY6822/buildmart/archive/refs/heads/main.zip)**. В архиве есть [Dockerfile](Dockerfile), [compose.yaml](compose.yaml), витрина, сервер и инструкции. При первой сборке нужен интернет.
-- **[Скачать готовый Docker-архив для Windows x64](https://github.com/DMITRY6822/buildmart/releases/download/docker-v2.0.0/BuildMart-Docker-linux-amd64.zip)**. Включает образы приложения, PostgreSQL и Redis. Для запуска без интернета Docker Desktop должен быть установлен заранее.
+- **[Скачать Docker-архив 2.0.0 для Windows x64](https://github.com/DMITRY6822/buildmart/releases/download/docker-v2.0.0/BuildMart-Docker-linux-amd64.zip)**. Включает образы приложения, PostgreSQL и Redis. Для запуска без интернета Docker Desktop должен быть установлен заранее. Актуальные инструкции и памятка находятся в ветке `main`.
 
 Распакуйте выбранный архив целиком в отдельную папку. Запустите Docker Desktop в режиме Linux, дождитесь готовности и откройте `Start.cmd`. После появления адресов откройте [витрину](http://127.0.0.1:8130/catalog.html) и [Swagger](http://127.0.0.1:8130/docs). Для остановки откройте `Stop.cmd`. Подробности в [START-HERE.txt](START-HERE.txt).
 
@@ -25,7 +25,7 @@ docker compose up --build
 - [Магазин](http://127.0.0.1:8130/catalog.html)
 - [Swagger UI](http://127.0.0.1:8130/docs) и [OpenAPI JSON](http://127.0.0.1:8130/docs-json)
 - [Проверка каталога](http://127.0.0.1:8130/api/products?page=1&limit=2&sort_by=price&order=asc)
-- [Коллекция Postman](postman/BuildMart.postman_collection.json). Задайте локальные переменные email, password, adminEmail и adminPassword. Токены и ID подставятся после запросов.
+- [Сценарий проверки API в Swagger](docs/defense.md). После входа через `POST /api/auth/login` вставьте значение `access_token` в **Authorize** без префикса `Bearer`. Проверьте пользователя через `GET /api/auth/me` и его корзину через `GET /api/cart`.
 
 При первом запуске применяются миграции, создаются шесть товаров, промокод SAVE10 и администратор. Логин и пароль администратора берутся из корневого `.env` при создании пользователя. Повторный запуск сохраняет данные, включая старый пароль. Каждый новый компьютер получает отдельную локальную базу. Облачные ключи и пароли владельца проекта для запуска не нужны.
 

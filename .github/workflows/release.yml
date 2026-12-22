@@ -56,6 +56,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --latest \
-            --title "BuildMart · Вариант 2 · $GITHUB_REF_NAME" \
+            --title "BuildMart · $GITHUB_REF_NAME" \
             --notes-file docs/release.md \
             package/*.zip package/*.sha256 Dockerfile compose.yaml
